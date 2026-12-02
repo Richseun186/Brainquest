@@ -53,7 +53,14 @@ export default function SignInPage() {
     try {
       const res = await signIn(emailProvider, { email, callbackUrl: "/map", redirect: false });
       if (res?.error) {
-        setError("We couldn't send the magic link. Please check your email address and try again.");
+        // Surface the Auth.js error code so send failures are diagnosable.
+        // "EmailSignin" almost always means the SMTP provider rejected the
+        // message (wrong SMTP key, unverified sender, or account not activated).
+        const hint =
+          res.error === "EmailSignin"
+            ? " The email service couldn't send the link — check that your SMTP key is correct and the sender address is verified."
+            : "";
+        setError(`We couldn't send the magic link (${res.error}).${hint}`);
         setLoading(null);
       } else {
         router.push("/signin/verify");
