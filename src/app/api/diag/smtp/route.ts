@@ -38,22 +38,46 @@ export async function GET(req: NextRequest) {
   }
 
   const secure = port === 465;
+  // Brevo's port 587 relay requires STARTTLS; force it so a plaintext fallback
+  // is never attempted (some relays reject non-TLS sends even after auth).
   const transport = createTransport({
     host,
     port,
     secure,
+    requireTLS: port === 587,
     auth: { user, pass },
     connectionTimeout: 15_000,
     greetingTimeout: 10_000,
   });
 
+  const sendTo = req.nextUrl.searchParams.get("sendTo");
+
   try {
     const verify = await transport.verify();
+
+    if (!sendTo) {
+      return NextResponse.json({
+        ok: true,
+        verify,
+        config: { host, port, secure, requireTLS: port === 587, user, from },
+        note: "SMTP connection & auth verified. Add &sendTo=you@email.com to also attempt a real test send (catches unverified-sender failures that verify() misses).",
+      });
+    }
+
+    // Real send — this is what Auth.js's nodemailer provider does, and it's the
+    // step that actually fails when the 'from' address is not a verified sender.
+    const result = await transport.sendMail({
+      to: sendTo,
+      from,
+      subject: "BrainQuest SMTP test",
+      text: "If you received this, your Brevo SMTP config is working end-to-end.",
+    });
+
     return NextResponse.json({
       ok: true,
       verify,
-      config: { host, port, secure, user, from },
-      note: "SMTP connection verified. If magic links still fail, check that 'from' is a verified sender in Brevo.",
+      sent: { accepted: result.accepted, rejected: result.rejected, messageId: result.messageId },
+      config: { host, port, secure, requireTLS: port === 587, user, from },
     });
   } catch (err) {
     const e = err as Error & { code?: string; command?: string; response?: string };
@@ -63,7 +87,7 @@ export async function GET(req: NextRequest) {
       code: e.code,
       command: e.command,
       response: e.response,
-      config: { host, port, secure, user, from },
+      config: { host, port, secure, requireTLS: port === 587, user, from },
     });
   } finally {
     transport.close();

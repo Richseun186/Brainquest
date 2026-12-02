@@ -45,6 +45,10 @@ if (process.env.EMAIL_SERVER_HOST && process.env.EMAIL_SERVER_USER && process.en
         host: process.env.EMAIL_SERVER_HOST,
         port,
         secure: port === 465,
+        // Brevo (and most modern relays) on port 587 expect STARTTLS. Force it
+        // so the connection is never downgraded to plaintext, which some relays
+        // reject even after successful auth.
+        requireTLS: port !== 465,
         auth: {
           user: process.env.EMAIL_SERVER_USER,
           pass: process.env.EMAIL_SERVER_PASSWORD,
