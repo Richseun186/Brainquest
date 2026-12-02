@@ -45,7 +45,9 @@ export default function SignInPage() {
     e.preventDefault();
     if (!email.trim()) return;
     if (!emailProvider) {
-      setError("Email sign-in isn't configured on this deployment yet.");
+      setError(
+        "Email sign-in isn't configured on this deployment yet. In Vercel → Settings → Environment Variables, make sure EMAIL_SERVER_HOST, EMAIL_SERVER_USER and EMAIL_SERVER_PASSWORD are set AND enabled for this environment (Production/Preview), then redeploy.",
+      );
       return;
     }
     setError(null);
