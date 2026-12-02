@@ -48,7 +48,7 @@ built to run fast on low-end phones and install as a PWA.
 | Auth | Auth.js v5 (Google, or email magic link via Resend/SMTP) with a student **nickname** for privacy |
 | Images | Vercel Blob |
 | Leaderboard & help counters | Upstash Redis (Vercel Marketplace) |
-| Scheduled jobs | Vercel Cron Jobs (`vercel.json`) |
+| Scheduled jobs | External scheduler (e.g. UptimeRobot) pinging `/api/cron/*` |
 | Extras | canvas-confetti, Howler.js, next-pwa, next-themes |
 
 ---
@@ -71,8 +71,8 @@ brainquest/
 │  │  ├─ admin/                       # role-protected question manager
 │  │  └─ api/
 │  │     ├─ auth/[...nextauth]/route.ts
-│  │     └─ cron/daily-reset/route.ts # hourly, CRON_SECRET-protected
-│  │        cron/generate-daily/route.ts # daily fresh-content job
+│  │     └─ cron/daily-reset/route.ts    # per-timezone reset, CRON_SECRET-protected
+│  │        cron/generate-daily/route.ts # fresh-content job
 │  ├─ components/                     # app-shell, owl mascot, level path, helps, …
 │  ├─ lib/                            # day-key helpers, levels, types, confetti, utils
 │  ├─ auth.ts                         # Auth.js config
@@ -85,7 +85,6 @@ brainquest/
 ├─ scripts/                           # seed, image upload, icon + sound generators
 ├─ public/                            # icons, sounds, manifest, service worker
 ├─ drizzle.config.ts
-├─ vercel.json                        # cron: hourly reset + daily content
 ├─ .env.example
 └─ README.md
 ```
@@ -127,7 +126,7 @@ npm run dev                  # http://localhost:3000
 | `AUTH_SECRET` | ✅ | Auth.js session encryption. `openssl rand -base64 32`. |
 | `UPSTASH_REDIS_REST_URL` | ✅ | Upstash Redis REST URL (leaderboard + help counters + rate limit). |
 | `UPSTASH_REDIS_REST_TOKEN` | ✅ | Upstash Redis REST token. |
-| `CRON_SECRET` | ✅ | Protects the hourly cron endpoint. |
+| `CRON_SECRET` | ✅ | Protects the `/api/cron/*` endpoints (sent as `?secret=` by your scheduler). |
 | `BLOB_READ_WRITE_TOKEN` | ⬜* | Vercel Blob — needed for image uploads / `seed --images`. |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | ⬜ | Google sign-in. |
 | `AUTH_RESEND_KEY` | ⬜ | Email magic link via Resend (needs a verified domain for real users). |
@@ -245,22 +244,29 @@ DATABASE_URL="postgres://…" BLOB_READ_WRITE_TOKEN="…" npm run seed -- --imag
 > so migrations run on every deploy. `drizzle-kit` is a devDependency and Vercel
 > installs devDependencies during the build.
 
-### 10. Verify the cron jobs
+### 10. Schedule the jobs (UptimeRobot)
 
-- `vercel.json` registers two crons:
-  - **Hourly** `/api/cron/daily-reset` (per-user, per-timezone resets).
-  - **Daily** `/api/cron/generate-daily` (writes each level's fresh paper).
-- Vercel sends `Authorization: Bearer $CRON_SECRET` automatically; both endpoints
-  also accept `?secret=$CRON_SECRET` so you can test them by hand:
+There is no `vercel.json`, so nothing runs on its own — ping the two endpoints
+from an external monitor such as **[UptimeRobot](https://uptimerobot.com)** (free).
+Both are `GET`-only and accept the secret as a query string, so no headers are
+needed. Create two **HTTP(s)** monitors pointing at:
+
+| Monitor | URL | Interval |
+| --- | --- | --- |
+| Daily reset | `https://<your-project>.vercel.app/api/cron/daily-reset?secret=<CRON_SECRET>` | every **60 min** |
+| Fresh content | `https://<your-project>.vercel.app/api/cron/generate-daily?secret=<CRON_SECRET>` | once a **day** |
+
+Each returns `{"ok":true,…}`. The reset endpoint only acts on timezones sitting
+in their local 00:00–00:59 hour, so running it hourly keeps every student's reset
+precise. (If your monitor can't do a full day, running the fresh-content job more
+often is harmless — it's idempotent and only fills what's still missing.)
+
+Test either by hand:
 
 ```bash
-curl -H "Authorization: Bearer $CRON_SECRET" https://<your-project>.vercel.app/api/cron/generate-daily
-curl -H "Authorization: Bearer $CRON_SECRET" https://<your-project>.vercel.app/api/cron/daily-reset
+curl "https://<your-project>.vercel.app/api/cron/generate-daily?secret=$CRON_SECRET"
+curl "https://<your-project>.vercel.app/api/cron/daily-reset?secret=$CRON_SECRET"
 ```
-
-> On the **Hobby** plan, cron jobs run at most once per day. The hourly schedule
-> `0 * * * *` requires **Pro**. On Hobby, change it to `0 0 * * *` (or upgrade) —
-> hourly keeps per-timezone resets precise.
 
 ### 11. Make yourself an admin
 
@@ -282,9 +288,10 @@ Indexes are added on `user_id`, `day_key`, `level_id`, `type` and the question `
 
 1. Every user has a stored IANA **timezone**. A "day key" (`YYYY-MM-DD`) is computed
    in *their* timezone for every session, help lookup and progress row.
-2. A Vercel Cron runs **hourly**; for each timezone currently sitting in its first
-   hour of the day it finalises that user's yesterday, resets the streak if the
-   checkpoint was missed, and snapshots the daily leaderboards into Postgres.
+2. An external scheduler calls `/api/cron/daily-reset` **hourly**; for each timezone
+   currently sitting in its first hour of the day it finalises that user's yesterday,
+   resets the streak if the checkpoint was missed, and snapshots the daily
+   leaderboards into Postgres.
 3. **Helps reset on their own** because the Redis keys are namespaced by day key and
    carry a TTL that outlives the user's local midnight.
 
@@ -294,7 +301,7 @@ Indexes are added on `user_id`, `day_key`, `level_id`, `type` and the question `
 
 Students always play *today's* paper, so the game never feels like the same shuffled set.
 
-1. A **daily** cron (`/api/cron/generate-daily`) runs a generator per level for the current
+1. A **scheduled job** (`/api/cron/generate-daily`) runs a generator per level for the current
    **content day** (the UTC date).
 2. The **template generator** (free, deterministic, provably correct) fills the paper with
    number logic, pattern/sequence and word-scramble questions — no API key required.

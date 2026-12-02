@@ -15,8 +15,9 @@ export const maxDuration = 60;
 /* -------------------------------------------------------------------------- */
 
 /**
- * Runs hourly (see vercel.json). For every timezone that is currently sitting in
- * its first hour of the day (i.e. the user's local day *just* ended):
+ * Triggered hourly by an external scheduler (see README). For every timezone
+ * currently sitting in its first hour of the day (i.e. the user's local day
+ * *just* ended):
  *
  *  • finalises yesterday's `daily_progress` row
  *  • resets the streak to 0 when the checkpoint was missed

@@ -9,10 +9,10 @@ export const maxDuration = 60;
 /**
  * Generates today's fresh, auto-generated questions for every level.
  *
- * Runs daily (see vercel.json). Idempotent and self-limiting: re-running it the
- * same day only creates whatever is still missing, and it stops early to fit the
- * serverless time budget. A missing AI key is fine — the template generator and
- * the curated bank cover it.
+ * Triggered on a schedule by an external monitor (see README). Idempotent and
+ * self-limiting: re-running it the same day only creates whatever is still
+ * missing, and it stops early to fit the serverless time budget. A missing AI
+ * key is fine — the template generator and the curated bank cover it.
  */
 export async function GET(req: NextRequest) {
   if (!isCronAuthorized(req)) {

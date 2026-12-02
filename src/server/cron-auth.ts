@@ -9,9 +9,10 @@ function safeEqual(a: string, b: string): boolean {
 }
 
 /**
- * Vercel Cron sends `Authorization: Bearer $CRON_SECRET`.
- * `?secret=` is also accepted so a run can be triggered by hand while testing
- * (e.g. `curl "https://…/api/cron/generate-daily?secret=$CRON_SECRET"`).
+ * Guards the `/api/cron/*` endpoints. Accepts the secret as
+ * `Authorization: Bearer $CRON_SECRET`, or as `?secret=` so an external
+ * scheduler such as UptimeRobot can trigger a run over a plain GET:
+ * `https://…/api/cron/generate-daily?secret=$CRON_SECRET`.
  */
 export function isCronAuthorized(req: NextRequest): boolean {
   const secret = process.env.CRON_SECRET;
