@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { OwlMascot, type OwlMood } from "@/components/owl-mascot";
 import { HelpIcons } from "@/components/help-icons";
@@ -68,6 +68,11 @@ export function PlayClient({
   const [levelUpOpen, setLevelUpOpen] = useState(false);
 
   const revealed = result !== null;
+
+  // A short fanfare the moment the checkpoint result screen appears.
+  useEffect(() => {
+    if (finished && passed) play("complete");
+  }, [finished, passed, play]);
 
   /* ---------------------------------------------------------------------- */
   /*  Answer                                                                */
@@ -171,6 +176,7 @@ export function PlayClient({
       setQuestion(null);
       setFinished(true);
     } else {
+      play("whoosh");
       setQuestion(next);
       setAnswered(next.order);
     }
@@ -481,6 +487,7 @@ function FourPicsBoard({
   const images = question.imageUrls ?? [];
   const letters = question.letters ?? [];
   const slotCount = question.wordLength ?? 0;
+  const { play } = useSound();
 
   const [picked, setPicked] = useState<(number | null)[]>(() =>
     Array.from({ length: slotCount }, () => null),
@@ -493,6 +500,7 @@ function FourPicsBoard({
 
   function placeLetter(index: number) {
     if (!interactive || used.has(index)) return;
+    play("pop");
     setPicked((prev) => {
       const slot = prev.findIndex((value) => value === null);
       if (slot === -1) return prev;
@@ -504,6 +512,7 @@ function FourPicsBoard({
 
   function clearSlot(slot: number) {
     if (!interactive) return;
+    play("pop");
     setPicked((prev) => {
       const next = [...prev];
       next[slot] = null;

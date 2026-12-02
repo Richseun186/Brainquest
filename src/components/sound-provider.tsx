@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
-export type SoundName = "correct" | "wrong" | "click" | "levelup" | "help";
+export type SoundName = "correct" | "wrong" | "click" | "levelup" | "help" | "pop" | "whoosh" | "complete";
 
 const SOUND_SRC: Record<SoundName, string> = {
   correct: "/sounds/correct.wav",
@@ -10,6 +10,9 @@ const SOUND_SRC: Record<SoundName, string> = {
   click: "/sounds/click.wav",
   levelup: "/sounds/levelup.wav",
   help: "/sounds/help.wav",
+  pop: "/sounds/pop.wav",
+  whoosh: "/sounds/whoosh.wav",
+  complete: "/sounds/complete.wav",
 };
 
 const VOLUME: Record<SoundName, number> = {
@@ -18,6 +21,9 @@ const VOLUME: Record<SoundName, number> = {
   click: 0.3,
   levelup: 0.6,
   help: 0.45,
+  pop: 0.4,
+  whoosh: 0.35,
+  complete: 0.65,
 };
 
 type SoundApi = {
@@ -80,6 +86,9 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
               click: new Howl({ src: [SOUND_SRC.click], volume: VOLUME.click, preload: true }),
               levelup: new Howl({ src: [SOUND_SRC.levelup], volume: VOLUME.levelup, preload: true }),
               help: new Howl({ src: [SOUND_SRC.help], volume: VOLUME.help, preload: true }),
+              pop: new Howl({ src: [SOUND_SRC.pop], volume: VOLUME.pop, preload: true }),
+              whoosh: new Howl({ src: [SOUND_SRC.whoosh], volume: VOLUME.whoosh, preload: true }),
+              complete: new Howl({ src: [SOUND_SRC.complete], volume: VOLUME.complete, preload: true }),
             };
           }
           const sound = howls.current[name] as { play: () => number } | undefined;
