@@ -35,6 +35,13 @@ const config: Config = {
         pop: "0 8px 0 0 rgba(0,0,0,0.12)",
         "pop-dark": "0 8px 0 0 rgba(0,0,0,0.45)",
         glow: "0 0 24px rgba(47,131,255,0.45)",
+        // Layered elevation — an ambient blur plus a tight contact shadow for depth.
+        "elev-1": "0 1px 2px rgba(9,17,38,0.06), 0 6px 16px -8px rgba(9,17,38,0.22)",
+        "elev-2": "0 2px 4px rgba(9,17,38,0.07), 0 14px 30px -12px rgba(9,17,38,0.3)",
+        "elev-3": "0 6px 12px rgba(9,17,38,0.08), 0 28px 60px -20px rgba(9,17,38,0.4)",
+        "glow-sunny": "0 0 26px rgba(251,191,36,0.55)",
+        "glow-grape": "0 0 26px rgba(139,92,246,0.5)",
+        "glow-mint": "0 0 26px rgba(45,212,191,0.5)",
       },
       keyframes: {
         float: {
@@ -53,6 +60,7 @@ const config: Config = {
       },
       animation: {
         float: "float 3s ease-in-out infinite",
+        "float-slow": "float 6s ease-in-out infinite",
         wiggle: "wiggle 0.6s ease-in-out infinite",
         "pop-in": "pop-in 0.35s ease-out both",
       },

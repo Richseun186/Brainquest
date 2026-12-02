@@ -36,7 +36,24 @@ export function AppShell({
 
   return (
     <div className="mx-auto flex min-h-[100dvh] w-full max-w-2xl flex-col px-4 pb-24 pt-3 sm:pb-8">
-      <header className="flex items-center justify-between gap-3">
+      {/* Ambient 3D backdrop — a faint grid plus drifting, blurred light blobs. */}
+      <div className="scene" aria-hidden>
+        <div className="scene-grid" />
+        <span
+          className="blob bg-brand-400/40"
+          style={{ width: 320, height: 320, top: -90, left: -70, animation: "aurora 22s ease-in-out infinite" }}
+        />
+        <span
+          className="blob bg-grape/40"
+          style={{ width: 280, height: 280, top: 140, right: -90, animation: "aurora 26s ease-in-out infinite reverse" }}
+        />
+        <span
+          className="blob bg-sunny/40"
+          style={{ width: 240, height: 240, bottom: -70, left: "34%", animation: "aurora 30s ease-in-out infinite" }}
+        />
+      </div>
+
+      <header className="glass sticky top-2 z-30 mb-1 flex items-center justify-between gap-3 px-3 py-2">
         <Link href={user ? "/map" : "/"} className="focus-ring flex items-center gap-2 rounded-2xl">
           <span className="text-3xl" aria-hidden>
             🦉
@@ -117,8 +134,8 @@ export function AppShell({
       <main className="mt-5 flex-1">{children}</main>
 
       {!hideNav && user ? (
-        <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-black/5 bg-[rgb(var(--surface))]/95 backdrop-blur sm:hidden dark:border-white/10">
-          <ul className="mx-auto flex max-w-2xl items-stretch justify-around">
+        <nav className="fixed inset-x-0 bottom-0 z-20 px-3 pb-3 sm:hidden">
+          <ul className="glass mx-auto flex max-w-2xl items-stretch justify-around rounded-3xl p-1">
             {NAV.map((item) => {
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (
@@ -126,11 +143,13 @@ export function AppShell({
                   <Link
                     href={item.href}
                     className={cn(
-                      "flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-xs font-bold",
-                      active ? "text-brand-500" : "muted",
+                      "flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-2xl text-xs font-bold transition-all",
+                      active
+                        ? "bg-gradient-to-br from-brand-400 to-brand-600 text-white shadow-elev-2"
+                        : "muted",
                     )}
                   >
-                    <span className="text-xl" aria-hidden>
+                    <span className={cn("text-xl transition-transform", active && "scale-110")} aria-hidden>
                       {item.emoji}
                     </span>
                     {item.label}

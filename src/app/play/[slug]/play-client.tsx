@@ -265,7 +265,7 @@ export function PlayClient({
           <div className="flex items-center gap-2">
             <span
               className={cn(
-                "flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br text-2xl shadow-pop",
+                "token-3d flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br text-2xl",
                 level.accent,
               )}
               aria-hidden
@@ -288,7 +288,7 @@ export function PlayClient({
         <div className="mt-3 flex items-center gap-2">
           <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
             <motion.div
-              className="h-full rounded-full bg-gradient-to-r from-brand-400 to-brand-600"
+              className="h-full rounded-full bg-gradient-to-r from-brand-400 to-brand-600 shadow-[0_0_12px_rgba(47,131,255,0.6)]"
               animate={{ width: `${progress}%` }}
               transition={{ duration: 0.4 }}
             />
@@ -366,14 +366,14 @@ export function PlayClient({
                 disabled={busy || revealed || isEliminated}
                 onClick={() => handleSelect(option.id)}
                 className={cn(
-                  "flex min-h-[60px] items-center gap-3 rounded-2xl px-4 py-3 text-left font-bold ring-1 transition-all",
-                  "focus-ring active:translate-y-[2px] disabled:cursor-default",
+                  "tile-3d flex min-h-[60px] items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left font-bold",
+                  "focus-ring disabled:cursor-default",
                   !revealed &&
                     !isEliminated &&
-                    "bg-[rgb(var(--surface-2))] ring-black/10 hover:ring-brand-400 dark:ring-white/15",
-                  isEliminated && "bg-[rgb(var(--surface-2))] opacity-40 line-through ring-black/5 dark:ring-white/10",
-                  isCorrect && "bg-emerald-100 text-emerald-900 ring-emerald-400 dark:bg-emerald-500/25 dark:text-emerald-50",
-                  isWrongPick && "bg-rose-100 text-rose-900 ring-rose-400 dark:bg-rose-500/25 dark:text-rose-50",
+                    "border-black/10 bg-[rgb(var(--surface-2))] hover:border-brand-400 dark:border-white/15",
+                  isEliminated && "border-black/5 bg-[rgb(var(--surface-2))] opacity-40 line-through dark:border-white/10",
+                  isCorrect && "border-emerald-400 bg-emerald-100 text-emerald-900 dark:bg-emerald-500/25 dark:text-emerald-50",
+                  isWrongPick && "border-rose-400 bg-rose-100 text-rose-900 dark:bg-rose-500/25 dark:text-rose-50",
                   dimmed && "opacity-50",
                 )}
               >
@@ -553,8 +553,8 @@ function FourPicsBoard({
             className={cn(
               "focus-ring flex h-11 w-9 items-center justify-center rounded-xl border-2 text-xl font-extrabold uppercase transition",
               tileIndex === null
-                ? "border-dashed border-black/20 bg-[rgb(var(--surface-2))] dark:border-white/25"
-                : "border-transparent bg-gradient-to-br from-brand-400 to-brand-600 text-white shadow-pop",
+                ? "tile-3d border-dashed border-black/20 bg-[rgb(var(--surface-2))] dark:border-white/25"
+                : "token-3d border-transparent bg-gradient-to-br from-brand-400 to-brand-600 text-white",
             )}
           >
             {tileIndex === null ? "" : letters[tileIndex]}
@@ -574,8 +574,7 @@ function FourPicsBoard({
               disabled={!interactive || isUsed}
               aria-label={`Letter ${letter}`}
               className={cn(
-                "focus-ring flex h-11 w-9 items-center justify-center rounded-xl border-2 text-xl font-extrabold uppercase shadow-sm transition",
-                "active:translate-y-[2px] disabled:cursor-default",
+                "tile-3d focus-ring flex h-11 w-9 items-center justify-center rounded-xl border-2 text-xl font-extrabold uppercase disabled:cursor-default",
                 isUsed
                   ? "border-transparent bg-[rgb(var(--surface-2))] opacity-25"
                   : "border-black/10 bg-[rgb(var(--surface))] dark:border-white/15",

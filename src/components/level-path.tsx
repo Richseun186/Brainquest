@@ -4,6 +4,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { LEVEL_BY_SLUG } from "@/lib/levels";
 import { cn } from "@/lib/utils";
+import { Tilt3D } from "@/components/tilt-3d";
 import type { LevelSummary } from "@/lib/types";
 
 /**
@@ -33,7 +34,7 @@ export function LevelPath({ levels }: { levels: LevelSummary[] }) {
           >
             <span
               className={cn(
-                "flex h-16 w-16 shrink-0 items-center justify-center rounded-3xl bg-gradient-to-br text-3xl shadow-pop",
+                "token-3d flex h-16 w-16 shrink-0 items-center justify-center rounded-3xl bg-gradient-to-br text-3xl",
                 accent,
               )}
               aria-hidden
@@ -86,7 +87,9 @@ export function LevelPath({ levels }: { levels: LevelSummary[] }) {
                   className="focus-ring block rounded-4xl"
                   aria-label={`Play ${level.title}`}
                 >
-                  {card}
+                  <Tilt3D max={6} className="w-full">
+                    {card}
+                  </Tilt3D>
                 </Link>
               </motion.div>
             )}

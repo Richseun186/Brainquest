@@ -131,7 +131,7 @@ export default async function LeaderboardPage({
               <li
                 key={row.userId}
                 className={cn(
-                  "flex items-center gap-3 rounded-3xl p-3 ring-1",
+                  "flex items-center gap-3 rounded-3xl p-3 shadow-elev-1 ring-1",
                   row.isMe
                     ? "bg-gradient-to-r from-brand-500/15 to-transparent ring-brand-400"
                     : "bg-[rgb(var(--surface))] ring-black/5 dark:ring-white/10",

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AppShell, type ShellUser } from "@/components/app-shell";
 import { OwlMascot } from "@/components/owl-mascot";
+import { Tilt3D } from "@/components/tilt-3d";
 import { LEVEL_DEFINITIONS } from "@/lib/levels";
 import { getProfile } from "@/server/data/profile";
 
@@ -47,7 +48,9 @@ export default async function HomePage() {
       {/* Hero */}
       <section className="card animate-pop-in p-5 text-center sm:p-8">
         <div className="flex justify-center">
-          <OwlMascot mood="idle" size={150} />
+          <Tilt3D max={12} className="w-[160px]">
+            <OwlMascot mood="idle" size={150} />
+          </Tilt3D>
         </div>
         <h1 className="mt-2 text-4xl font-extrabold tracking-tight sm:text-5xl">BrainQuest</h1>
         <p className="mx-auto mt-2 max-w-md text-base font-semibold muted sm:text-lg">
@@ -89,7 +92,7 @@ export default async function HomePage() {
           {LEVEL_DEFINITIONS.map((level) => (
             <li key={level.slug} className="card-soft flex items-start gap-3 p-4">
               <span
-                className={"flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-2xl shadow-pop " + level.accent}
+                className={"token-3d flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-2xl " + level.accent}
                 aria-hidden
               >
                 {level.badgeEmoji}

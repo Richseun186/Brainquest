@@ -42,6 +42,7 @@ export function OwlMascot({
   return (
     <motion.div
       className={cn("pointer-events-none select-none", className)}
+      style={{ filter: "drop-shadow(0 16px 14px rgba(9,17,38,0.22))" }}
       animate={MOOD_WRAP[mood]}
       transition={{ duration: mood === "celebrate" ? 0.6 : 2.2, repeat: Infinity, ease: "easeInOut" }}
       aria-hidden="true"
@@ -52,6 +53,15 @@ export function OwlMascot({
             <stop offset="0%" stopColor="#8ec6ff" stopOpacity="0.35" />
             <stop offset="100%" stopColor="#8ec6ff" stopOpacity="0" />
           </radialGradient>
+          <linearGradient id="owlBody" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#ffffff" />
+            <stop offset="62%" stopColor="#f2f7ff" />
+            <stop offset="100%" stopColor="#d8e9ff" />
+          </linearGradient>
+          <linearGradient id="owlBelly" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#f4f9ff" />
+            <stop offset="100%" stopColor="#dceaff" />
+          </linearGradient>
         </defs>
 
         <circle cx="100" cy="96" r="86" fill="url(#owlGlow)" />
@@ -61,9 +71,9 @@ export function OwlMascot({
         <path d="M148 52 L130 20 L114 46 Z" fill="#ffffff" stroke="#dbeafe" strokeWidth="2" />
 
         {/* Body */}
-        <ellipse cx="100" cy="108" rx="66" ry="70" fill="#ffffff" stroke="#dbeafe" strokeWidth="3" />
+        <ellipse cx="100" cy="108" rx="66" ry="70" fill="url(#owlBody)" stroke="#dbeafe" strokeWidth="3" />
         {/* Belly */}
-        <ellipse cx="100" cy="132" rx="42" ry="44" fill="#eef6ff" />
+        <ellipse cx="100" cy="132" rx="42" ry="44" fill="url(#owlBelly)" />
 
         {/* Wings */}
         <ellipse cx="40" cy="112" rx="12" ry="30" fill="#e0f0ff" stroke="#dbeafe" strokeWidth="2" />
