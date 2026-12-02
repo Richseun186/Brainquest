@@ -1,0 +1,146 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { signOut } from "next-auth/react";
+import { useState } from "react";
+import { cn } from "@/lib/utils";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { SoundToggle } from "@/components/sound-toggle";
+
+export type ShellUser = {
+  nickname: string | null;
+  avatarEmoji: string | null;
+  xp: number;
+  streak: number;
+  isAdmin: boolean;
+} | null;
+
+const NAV = [
+  { href: "/map", label: "Play", emoji: "🗺️" },
+  { href: "/leaderboard", label: "Ranks", emoji: "🏆" },
+  { href: "/help", label: "How to play", emoji: "❓" },
+];
+
+export function AppShell({
+  user,
+  children,
+  hideNav = false,
+}: {
+  user: ShellUser;
+  children: React.ReactNode;
+  hideNav?: boolean;
+}) {
+  const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  return (
+    <div className="mx-auto flex min-h-[100dvh] w-full max-w-2xl flex-col px-4 pb-24 pt-3 sm:pb-8">
+      <header className="flex items-center justify-between gap-3">
+        <Link href={user ? "/map" : "/"} className="focus-ring flex items-center gap-2 rounded-2xl">
+          <span className="text-3xl" aria-hidden>
+            🦉
+          </span>
+          <span className="font-display text-xl font-extrabold tracking-tight">BrainQuest</span>
+        </Link>
+
+        <div className="flex items-center gap-2">
+          {user ? (
+            <>
+              <span className="chip bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200" title="Total XP">
+                ⭐ {user.xp}
+              </span>
+              <span className="chip bg-orange-100 text-orange-800 dark:bg-orange-500/20 dark:text-orange-200" title="Daily streak">
+                🔥 {user.streak}
+              </span>
+            </>
+          ) : null}
+          <SoundToggle />
+          <ThemeToggle />
+          {user ? (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setMenuOpen((o) => !o)}
+                aria-expanded={menuOpen}
+                aria-haspopup="menu"
+                className="focus-ring flex h-11 items-center gap-2 rounded-2xl bg-[rgb(var(--surface-2))] px-3 font-bold ring-1 ring-black/10 dark:ring-white/15"
+              >
+                <span aria-hidden>{user.avatarEmoji ?? "🦉"}</span>
+                <span className="hidden max-w-[8rem] truncate sm:inline">{user.nickname ?? "Player"}</span>
+              </button>
+              {menuOpen ? (
+                <div
+                  role="menu"
+                  className="absolute right-0 z-30 mt-2 w-48 overflow-hidden rounded-2xl bg-[rgb(var(--surface))] p-1 shadow-xl ring-1 ring-black/10 dark:ring-white/15"
+                >
+                  {user.isAdmin ? (
+                    <Link
+                      href="/admin"
+                      onClick={() => setMenuOpen(false)}
+                      className="block rounded-xl px-3 py-3 font-bold hover:bg-[rgb(var(--surface-2))]"
+                      role="menuitem"
+                    >
+                      🛠️ Admin
+                    </Link>
+                  ) : null}
+                  <Link
+                    href="/onboarding"
+                    onClick={() => setMenuOpen(false)}
+                    className="block rounded-xl px-3 py-3 font-bold hover:bg-[rgb(var(--surface-2))]"
+                    role="menuitem"
+                  >
+                    ⚙️ My profile
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      void signOut({ callbackUrl: "/" });
+                    }}
+                    className="block w-full rounded-xl px-3 py-3 text-left font-bold text-coral hover:bg-[rgb(var(--surface-2))]"
+                    role="menuitem"
+                  >
+                    👋 Sign out
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <Link href="/signin" className="btn-primary !min-h-[44px] !py-2 !text-sm">
+              Sign in
+            </Link>
+          )}
+        </div>
+      </header>
+
+      <main className="mt-5 flex-1">{children}</main>
+
+      {!hideNav && user ? (
+        <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-black/5 bg-[rgb(var(--surface))]/95 backdrop-blur sm:hidden dark:border-white/10">
+          <ul className="mx-auto flex max-w-2xl items-stretch justify-around">
+            {NAV.map((item) => {
+              const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+              return (
+                <li key={item.href} className="flex-1">
+                  <Link
+                    href={item.href}
+                    className={cn(
+                      "flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-xs font-bold",
+                      active ? "text-brand-500" : "muted",
+                    )}
+                  >
+                    <span className="text-xl" aria-hidden>
+                      {item.emoji}
+                    </span>
+                    {item.label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      ) : null}
+    </div>
+  );
+}

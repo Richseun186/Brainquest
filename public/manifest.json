@@ -1,0 +1,24 @@
+{
+  "name": "BrainQuest — Daily Brain Teasers",
+  "short_name": "BrainQuest",
+  "description": "Solve daily brain teasers, unlock six levels from Curious Cub to Grand Genius, and climb your school leaderboard.",
+  "id": "/",
+  "start_url": "/map",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#0b1220",
+  "theme_color": "#2f83ff",
+  "categories": ["education", "games", "kids"],
+  "lang": "en-NG",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Play today", "url": "/map" },
+    { "name": "Leaderboard", "url": "/leaderboard" }
+  ]
+}
