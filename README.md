@@ -45,7 +45,7 @@ built to run fast on low-end phones and install as a PWA.
 | Backend | Next.js Server Actions + Route Handlers (no separate server) |
 | Database | Neon Postgres (Vercel Marketplace) |
 | ORM | Drizzle ORM + drizzle-kit migrations |
-| Auth | Auth.js v5 (Google + email magic link) with a student **nickname** for privacy |
+| Auth | Auth.js v5 (Google, or email magic link via Resend/SMTP) with a student **nickname** for privacy |
 | Images | Vercel Blob |
 | Leaderboard & help counters | Upstash Redis (Vercel Marketplace) |
 | Scheduled jobs | Vercel Cron Jobs (`vercel.json`) |
@@ -130,8 +130,9 @@ npm run dev                  # http://localhost:3000
 | `CRON_SECRET` | ✅ | Protects the hourly cron endpoint. |
 | `BLOB_READ_WRITE_TOKEN` | ⬜* | Vercel Blob — needed for image uploads / `seed --images`. |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | ⬜ | Google sign-in. |
-| `AUTH_RESEND_KEY` | ⬜ | Email magic link via Resend. |
-| `EMAIL_FROM` | ⬜ | "From" address for magic-link emails. |
+| `AUTH_RESEND_KEY` | ⬜ | Email magic link via Resend (needs a verified domain for real users). |
+| `EMAIL_SERVER_HOST` / `EMAIL_SERVER_PORT` / `EMAIL_SERVER_USER` / `EMAIL_SERVER_PASSWORD` | ⬜ | Email magic link via any **SMTP** relay (e.g. Brevo) — works with **no domain**. |
+| `EMAIL_FROM` | ⬜ | "From" address for magic-link emails. Must be a verified sender. |
 | `AUTH_URL` | ⬜ | Your deployed URL (e.g. `https://brainquest.vercel.app`). |
 | `ADMIN_EMAILS` | ⬜ | Comma-separated emails allowed into `/admin`. |
 | `AI_API_KEY` | ⬜ | OpenAI-compatible key — enables AI-generated picture questions. |
@@ -141,7 +142,7 @@ npm run dev                  # http://localhost:3000
 | `GENERATE_REVIEW_AI` | ⬜ | Set to `1` to route AI questions to the `/admin` review queue instead of auto-publishing. |
 
 \* Blob is only required if you upload images. The game runs without it.
-At least one of Google / Resend must be configured for anyone to sign in.
+At least one sign-in method (Google, Resend, or SMTP) must be configured for anyone to sign in.
 
 ### Scripts
 
@@ -203,18 +204,25 @@ git push -u origin main
 | `AUTH_SECRET` | output of `openssl rand -base64 32` |
 | `CRON_SECRET` | a long random string |
 | `AUTH_URL` | `https://<your-project>.vercel.app` |
-| `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | from Google Cloud Console |
-| `AUTH_RESEND_KEY` / `EMAIL_FROM` | from Resend |
 | `ADMIN_EMAILS` | your email (so you can reach `/admin`) |
+| **Email sign-in — pick one:** | |
+| `EMAIL_SERVER_HOST` / `EMAIL_SERVER_PORT` / `EMAIL_SERVER_USER` / `EMAIL_SERVER_PASSWORD` / `EMAIL_FROM` | SMTP relay, e.g. Brevo (**no domain needed**) |
+| `AUTH_RESEND_KEY` / `EMAIL_FROM` | Resend (needs a verified domain for real users) |
+| `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | Google sign-in (optional) |
 
-### 7. Configure Google OAuth redirect URI
+> **No domain?** Use the SMTP option with Brevo's free tier: verify a single
+> sender address in **Brevo → Senders & IP**, generate an SMTP key in
+> **Brevo → SMTP & API**, then set `EMAIL_SERVER_*` above with
+> `EMAIL_SERVER_HOST=smtp-relay.brevo.com` and `EMAIL_SERVER_PORT=587`.
 
-In **Google Cloud Console → APIs & Services → Credentials → OAuth client**, add:
+### 7. (Optional) Configure Google OAuth redirect URI
+
+Skip this if you are using email sign-in. Otherwise, in **Google Cloud Console → APIs & Services → Credentials → OAuth client**, add:
 
 - Authorised JavaScript origin: `https://<your-project>.vercel.app`
 - Authorised redirect URI: `https://<your-project>.vercel.app/api/auth/callback/google`
 
-(For magic links, set `AUTH_URL` to your domain so the callback links are correct.)
+(For magic links, set `AUTH_URL` to your deployed URL so the callback links are correct.)
 
 ### 8. Deploy
 

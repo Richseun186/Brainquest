@@ -27,6 +27,13 @@ export default function SignInPage() {
   }, []);
 
   const googleEnabled = providerIds?.includes("google") ?? false;
+  // The email provider id depends on how the deployment sends mail: SMTP
+  // (Nodemailer) or Resend. Prefer whichever the server actually configured.
+  const emailProvider = providerIds?.includes("nodemailer")
+    ? "nodemailer"
+    : providerIds?.includes("resend")
+      ? "resend"
+      : null;
 
   function handleGoogle() {
     setError(null);
@@ -37,10 +44,14 @@ export default function SignInPage() {
   async function handleEmail(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!email.trim()) return;
+    if (!emailProvider) {
+      setError("Email sign-in isn't configured on this deployment yet.");
+      return;
+    }
     setError(null);
     setLoading("email");
     try {
-      const res = await signIn("resend", { email, callbackUrl: "/map", redirect: false });
+      const res = await signIn(emailProvider, { email, callbackUrl: "/map", redirect: false });
       if (res?.error) {
         setError("We couldn't send the magic link. Please check your email address and try again.");
         setLoading(null);

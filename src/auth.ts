@@ -1,6 +1,7 @@
 import NextAuth, { type NextAuthConfig } from "next-auth";
 import Google from "next-auth/providers/google";
 import Resend from "next-auth/providers/resend";
+import Nodemailer from "next-auth/providers/nodemailer";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
 import { eq } from "drizzle-orm";
 import { db } from "@/server/db";
@@ -30,6 +31,26 @@ if (process.env.AUTH_RESEND_KEY) {
     Resend({
       apiKey: process.env.AUTH_RESEND_KEY,
       from: optionalEnv("EMAIL_FROM") ?? "BrainQuest <onboarding@resend.dev>",
+    }),
+  );
+}
+
+// Generic SMTP (e.g. Brevo's free relay at smtp-relay.brevo.com) — works without
+// owning a domain, as long as the sender address is verified with the provider.
+if (process.env.EMAIL_SERVER_HOST && process.env.EMAIL_SERVER_USER && process.env.EMAIL_SERVER_PASSWORD) {
+  const port = Number(process.env.EMAIL_SERVER_PORT ?? 587);
+  providers.push(
+    Nodemailer({
+      server: {
+        host: process.env.EMAIL_SERVER_HOST,
+        port,
+        secure: port === 465,
+        auth: {
+          user: process.env.EMAIL_SERVER_USER,
+          pass: process.env.EMAIL_SERVER_PASSWORD,
+        },
+      },
+      from: optionalEnv("EMAIL_FROM") ?? `BrainQuest <${process.env.EMAIL_SERVER_USER}>`,
     }),
   );
 }
