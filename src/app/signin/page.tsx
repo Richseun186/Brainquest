@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { signIn } from "next-auth/react";
+import { getProviders, signIn } from "next-auth/react";
 import { AppShell } from "@/components/app-shell";
 import { OwlMascot } from "@/components/owl-mascot";
 
@@ -12,6 +12,21 @@ export default function SignInPage() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState<"google" | "email" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Only offer sign-in methods the server actually has configured, so an
+  // email-only deployment never shows a dead "Continue with Google" button.
+  const [providerIds, setProviderIds] = useState<string[] | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getProviders()
+      .then((list) => active && setProviderIds(list ? Object.keys(list) : []))
+      .catch(() => active && setProviderIds([]));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const googleEnabled = providerIds?.includes("google") ?? false;
 
   function handleGoogle() {
     setError(null);
@@ -48,24 +63,28 @@ export default function SignInPage() {
         <p className="mt-1 muted">Sign in to start playing and keep your streak alive.</p>
 
         <div className="mt-6 space-y-4 text-left">
-          <button
-            type="button"
-            onClick={handleGoogle}
-            disabled={loading !== null}
-            className="btn-ghost focus-ring w-full"
-            aria-label="Continue with Google"
-          >
-            <span className="text-xl" aria-hidden>
-              🔵
-            </span>
-            {loading === "google" ? "Connecting…" : "Continue with Google"}
-          </button>
+          {googleEnabled ? (
+            <>
+              <button
+                type="button"
+                onClick={handleGoogle}
+                disabled={loading !== null}
+                className="btn-ghost focus-ring w-full"
+                aria-label="Continue with Google"
+              >
+                <span className="text-xl" aria-hidden>
+                  🔵
+                </span>
+                {loading === "google" ? "Connecting…" : "Continue with Google"}
+              </button>
 
-          <div className="flex items-center gap-3">
-            <span className="h-px flex-1 bg-black/10 dark:bg-white/15" aria-hidden />
-            <span className="chip muted">or</span>
-            <span className="h-px flex-1 bg-black/10 dark:bg-white/15" aria-hidden />
-          </div>
+              <div className="flex items-center gap-3">
+                <span className="h-px flex-1 bg-black/10 dark:bg-white/15" aria-hidden />
+                <span className="chip muted">or</span>
+                <span className="h-px flex-1 bg-black/10 dark:bg-white/15" aria-hidden />
+              </div>
+            </>
+          ) : null}
 
           <form onSubmit={handleEmail} className="space-y-3" noValidate>
             <label htmlFor="signin-email" className="block text-sm font-bold">
