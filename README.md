@@ -130,7 +130,7 @@ npm run dev                  # http://localhost:3000
 | `BLOB_READ_WRITE_TOKEN` | ⬜* | Vercel Blob — needed for image uploads / `seed --images`. |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | ⬜ | Google sign-in. |
 | `AUTH_RESEND_KEY` | ⬜ | Email magic link via Resend (needs a verified domain for real users). |
-| `EMAIL_SERVER_HOST` / `EMAIL_SERVER_PORT` / `EMAIL_SERVER_USER` / `EMAIL_SERVER_PASSWORD` | ⬜ | Email magic link via any **SMTP** relay (e.g. Brevo) — works with **no domain**. |
+| `EMAIL_SERVER_HOST` / `EMAIL_SERVER_PORT` / `EMAIL_SERVER_USER` / `EMAIL_SERVER_PASSWORD` | ⬜ | Email magic link via SMTP (Gmail: use a Google App Password). |
 | `EMAIL_FROM` | ⬜ | "From" address for magic-link emails. Must be a verified sender. |
 | `AUTH_URL` | ⬜ | Your deployed URL (e.g. `https://brainquest.vercel.app`). |
 | `ADMIN_EMAILS` | ⬜ | Comma-separated emails allowed into `/admin`. |
@@ -205,14 +205,16 @@ git push -u origin main
 | `AUTH_URL` | `https://<your-project>.vercel.app` |
 | `ADMIN_EMAILS` | your email (so you can reach `/admin`) |
 | **Email sign-in — pick one:** | |
-| `EMAIL_SERVER_HOST` / `EMAIL_SERVER_PORT` / `EMAIL_SERVER_USER` / `EMAIL_SERVER_PASSWORD` / `EMAIL_FROM` | SMTP relay, e.g. Brevo (**no domain needed**) |
+| `EMAIL_SERVER_HOST` / `EMAIL_SERVER_PORT` / `EMAIL_SERVER_USER` / `EMAIL_SERVER_PASSWORD` / `EMAIL_FROM` | SMTP relay, e.g. Gmail SMTP |
 | `AUTH_RESEND_KEY` / `EMAIL_FROM` | Resend (needs a verified domain for real users) |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | Google sign-in (optional) |
 
-> **No domain?** Use the SMTP option with Brevo's free tier: verify a single
-> sender address in **Brevo → Senders & IP**, generate an SMTP key in
-> **Brevo → SMTP & API**, then set `EMAIL_SERVER_*` above with
-> `EMAIL_SERVER_HOST=smtp-relay.brevo.com` and `EMAIL_SERVER_PORT=587`.
+> **Gmail SMTP:** Set `EMAIL_SERVER_HOST=smtp.gmail.com`,
+> `EMAIL_SERVER_PORT=465`, and `EMAIL_SERVER_USER` to your Gmail address.
+> Turn on 2-Step Verification in Google Account security, create an App Password,
+> and set it as `EMAIL_SERVER_PASSWORD` (not your normal Google password).
+> Set `EMAIL_FROM` to the same Gmail address. App Passwords may be unavailable
+> for some managed/workspace accounts or accounts with Advanced Protection.
 
 ### 7. (Optional) Configure Google OAuth redirect URI
 

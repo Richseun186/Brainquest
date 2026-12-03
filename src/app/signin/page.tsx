@@ -58,11 +58,11 @@ export default function SignInPage() {
         // Auth.js v5 masks most server-side email failures as "Configuration"
         // (only a small allow-list of error codes reaches the client verbatim).
         // So "Configuration" here almost always means the magic-link email
-        // couldn't be sent — wrong SMTP/Resend key, unverified sender address,
+        // couldn't be sent — wrong SMTP credentials, unverified sender address,
         // or the email provider rejected the message. Give an actionable hint.
         const hint =
           res.error === "Configuration" || res.error === "EmailSignin"
-            ? " The email service couldn't send the link — check that your SMTP/Resend key is correct and the sender address (EMAIL_FROM) is verified with your provider."
+            ? " The email service couldn't send the link — check your SMTP credentials (Gmail requires a Google App Password) and EMAIL_FROM."
             : "";
         setError(`We couldn't send the magic link (${res.error}).${hint}`);
         setLoading(null);

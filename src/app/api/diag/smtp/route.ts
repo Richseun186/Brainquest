@@ -38,8 +38,7 @@ export async function GET(req: NextRequest) {
   }
 
   const secure = port === 465;
-  // Brevo's port 587 relay requires STARTTLS; force it so a plaintext fallback
-  // is never attempted (some relays reject non-TLS sends even after auth).
+  // Port 587 uses STARTTLS; port 465 uses implicit TLS via `secure`.
   const transport = createTransport({
     host,
     port,
@@ -52,8 +51,28 @@ export async function GET(req: NextRequest) {
 
   const sendTo = req.nextUrl.searchParams.get("sendTo");
 
+  const isTransient = (e: unknown) => {
+    const code = (e as { code?: string })?.code;
+    if (code && ["EDNS", "ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "ESOCKET", "EPIPE"].includes(code))
+      return true;
+    return /EBUSY|EAI_AGAIN|getaddrinfo/i.test(String((e as Error)?.message ?? ""));
+  };
+  const retry = async <T,>(fn: () => Promise<T>, attempts = 3): Promise<T> => {
+    let last: unknown;
+    for (let i = 1; i <= attempts; i++) {
+      try {
+        return await fn();
+      } catch (e) {
+        last = e;
+        if (!isTransient(e) || i === attempts) throw e;
+        await new Promise((r) => setTimeout(r, 1000 * 2 ** (i - 1)));
+      }
+    }
+    throw last;
+  };
+
   try {
-    const verify = await transport.verify();
+    const verify = await retry(() => transport.verify());
 
     if (!sendTo) {
       return NextResponse.json({
@@ -66,12 +85,14 @@ export async function GET(req: NextRequest) {
 
     // Real send — this is what Auth.js's nodemailer provider does, and it's the
     // step that actually fails when the 'from' address is not a verified sender.
-    const result = await transport.sendMail({
-      to: sendTo,
-      from,
-      subject: "BrainQuest SMTP test",
-      text: "If you received this, your Brevo SMTP config is working end-to-end.",
-    });
+    const result = await retry(() =>
+      transport.sendMail({
+        to: sendTo,
+        from,
+        subject: "BrainQuest SMTP test",
+        text: "If you received this, your SMTP configuration is working end-to-end.",
+      }),
+    );
 
     return NextResponse.json({
       ok: true,

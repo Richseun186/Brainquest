@@ -3,6 +3,7 @@ import Google from "next-auth/providers/google";
 import Resend from "next-auth/providers/resend";
 import Nodemailer from "next-auth/providers/nodemailer";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
+import { createTransport } from "nodemailer";
 import { eq } from "drizzle-orm";
 import { db } from "@/server/db";
 import * as schema from "@/server/db/schema";
@@ -35,26 +36,90 @@ if (process.env.AUTH_RESEND_KEY) {
   );
 }
 
-// Generic SMTP (e.g. Brevo's free relay at smtp-relay.brevo.com) — works without
-// owning a domain, as long as the sender address is verified with the provider.
+/**
+ * Errors that are typically transient on Vercel's serverless runtime: DNS
+ * hiccups (getaddrinfo EBUSY/EDNS), connection resets, and timeouts. Sending
+ * the magic link is retried a few times with exponential backoff so these
+ * don't surface as "Configuration" failures to the user.
+ */
+const TRANSIENT_SMTP_CODES = new Set([
+  "EDNS",
+  "ECONNRESET",
+  "ECONNREFUSED",
+  "ETIMEDOUT",
+  "ESOCKET",
+  "EPIPE",
+]);
+const isTransientSmtpError = (e: unknown): boolean => {
+  const code = (e as { code?: string })?.code;
+  if (code && TRANSIENT_SMTP_CODES.has(code)) return true;
+  const msg = String((e as Error)?.message ?? "");
+  return /EBUSY|EAI_AGAIN|getaddrinfo/i.test(msg);
+};
+
+/** Retries `fn` up to `maxAttempts` times with exponential backoff (1s, 2s, 4s…). */
+async function withRetry<T>(fn: () => Promise<T>, maxAttempts = 3): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastError = err;
+      if (!isTransientSmtpError(err) || attempt === maxAttempts) throw err;
+      await new Promise((r) => setTimeout(r, 1000 * 2 ** (attempt - 1)));
+    }
+  }
+  throw lastError;
+}
+
+// Generic SMTP (including Gmail SMTP with a Google App Password).
 if (process.env.EMAIL_SERVER_HOST && process.env.EMAIL_SERVER_USER && process.env.EMAIL_SERVER_PASSWORD) {
   const port = Number(process.env.EMAIL_SERVER_PORT ?? 587);
+  const from = optionalEnv("EMAIL_FROM") ?? `BrainQuest <${process.env.EMAIL_SERVER_USER}>`;
   providers.push(
     Nodemailer({
       server: {
         host: process.env.EMAIL_SERVER_HOST,
         port,
         secure: port === 465,
-        // Brevo (and most modern relays) on port 587 expect STARTTLS. Force it
-        // so the connection is never downgraded to plaintext, which some relays
-        // reject even after successful auth.
+        // Port 587 uses STARTTLS; port 465 uses implicit TLS via `secure`.
         requireTLS: port !== 465,
         auth: {
           user: process.env.EMAIL_SERVER_USER,
           pass: process.env.EMAIL_SERVER_PASSWORD,
         },
       },
-      from: optionalEnv("EMAIL_FROM") ?? `BrainQuest <${process.env.EMAIL_SERVER_USER}>`,
+      from,
+      async sendVerificationRequest({ identifier: email, url, provider }) {
+        const transport = createTransport({
+          host: process.env.EMAIL_SERVER_HOST,
+          port,
+          secure: port === 465,
+          requireTLS: port !== 465,
+          auth: {
+            user: process.env.EMAIL_SERVER_USER,
+            pass: process.env.EMAIL_SERVER_PASSWORD,
+          },
+        });
+        try {
+          await withRetry(() =>
+            transport.sendMail({
+              to: email,
+              from: provider.from,
+              subject: "Sign in to BrainQuest",
+              text: `Sign in to BrainQuest\n\n${url}\n\nThis link expires in 24 hours. If you didn't request this, you can safely ignore this email.`,
+              html: `<div style="font-family:system-ui,sans-serif;max-width:420px;margin:auto;padding:24px;">
+  <h2 style="margin:0 0 8px;">Sign in to BrainQuest</h2>
+  <p style="color:#555;margin:0 0 20px;">Click the button below to sign in. This link expires in 24 hours.</p>
+  <a href="${url}" style="display:inline-block;background:#2563eb;color:#fff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:600;">Sign in</a>
+  <p style="color:#999;font-size:13px;margin-top:24px;">If you didn't request this, you can safely ignore this email.</p>
+</div>`,
+            }),
+          );
+        } finally {
+          transport.close();
+        }
+      },
     }),
   );
 }
