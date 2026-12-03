@@ -7,9 +7,18 @@ const withPWA = withPWAInit({
   register: true,
   skipWaiting: true,
   disable: isDev,
-  // Cache-first for static assets, network-first for the app shell so a fresh
-  // deploy is picked up quickly on low-end phones.
   buildExcludes: [/app-build-manifest\.json$/],
+  // App pages and API calls must always come from the network. Without this,
+  // an installed PWA can keep serving a cached copy of a page after a deploy
+  // (e.g. the old email magic-link sign-in), so users never see the update.
+  // Static assets are still precached by the service worker for speed.
+  runtimeCaching: [
+    {
+      urlPattern: ({ request, url }) =>
+        request.mode === "navigate" || url.pathname.startsWith("/api/"),
+      handler: "NetworkOnly",
+    },
+  ],
 });
 
 /** @type {import('next').NextConfig} */
