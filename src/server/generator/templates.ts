@@ -27,7 +27,7 @@ export type DraftQuestion = {
 const OPTION_IDS = ["a", "b", "c", "d"] as const;
 
 /** Shuffle a correct label together with its distractors and assign option ids. */
-function buildChoices(
+export function buildChoices(
   rng: Rng,
   correct: string,
   distractors: string[],
@@ -43,7 +43,7 @@ function buildChoices(
 }
 
 /** Build numeric choices, guaranteeing three distinct positive distractors. */
-function numericChoices(
+export function numericChoices(
   rng: Rng,
   answer: number,
   candidates: number[],

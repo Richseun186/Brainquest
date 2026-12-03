@@ -23,8 +23,10 @@ built to run fast on low-end phones and install as a PWA.
 - **Level unlocks** — meeting the checkpoint unlocks the next level with confetti, sound and the new title/badge.
 - **3 helps a day** (💡 Hint, ✂️ 50/50, ⏭️ Skip) from one shared pool, tracked in Redis and expiring automatically.
 - **Daily streak, XP and leaderboards** — global, school and class (Redis sorted sets, snapshotted nightly to Postgres).
-- **7 question types** with illustrations — picture riddles, **4 Pics 1 Word** 🧩, pattern/sequence, logic & numbers, word scrambles,
-  odd-one-out, spot-the-difference — each followed by a short explanation.
+- **13 question types** — picture riddles, **4 Pics 1 Word** 🧩, pattern/sequence, logic & numbers, word scrambles,
+  odd-one-out and spot-the-difference, plus school-subject rounds: **Maths Fun** ➕,
+  **Quantitative Reasoning** 🧮 and English — **Synonyms** 🔁, **Antonyms** ↔️, **Figures of Speech** 🎭 and
+  **Fill in the Blank** ✍️ — each followed by a short explanation.
 - **Fresh content every day** — a daily generator writes a brand-new paper for each level instead of
   only reshuffling the bank. Number/pattern/word questions are generated for free from templates;
   optional AI drafts new picture riddles & "4 Pics 1 Word" questions. Today's approved set is dealt

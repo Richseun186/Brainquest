@@ -18,6 +18,14 @@ import { contentDayKey } from "@/lib/day";
 import { aiConfigured, generateAiQuestions, type AiDraft } from "./ai";
 import { clamp, hashString, mulberry32, randInt, type Rng } from "./random";
 import { logicNumber, patternSequence, wordScramble, type DraftQuestion } from "./templates";
+import {
+  antonym,
+  figureOfSpeech,
+  mathsFun,
+  quantitativeReasoning,
+  sentenceFill,
+  synonym,
+} from "./subjects";
 
 export const GENERATED_SOURCE = "generated";
 export const SEED_SOURCE = "seed";
@@ -45,24 +53,34 @@ function baseDifficulty(order: number): number {
   return clamp(Math.ceil((order * 5) / 6), 1, 5);
 }
 
+/**
+ * The free, always-available generators, in a fixed mix order. Cycling through
+ * them spreads each day's fresh paper across logic, maths, quantitative
+ * reasoning and English subjects.
+ */
+const GENERATORS: Array<(rng: Rng, difficulty: number) => DraftQuestion> = [
+  logicNumber,
+  mathsFun,
+  patternSequence,
+  quantitativeReasoning,
+  wordScramble,
+  synonym,
+  antonym,
+  figureOfSpeech,
+  sentenceFill,
+];
+
 /** A deterministic batch of template questions for one level and day. */
 function buildTemplateBatch(levelSlug: string, order: number, count: number, dayKey: string): DraftQuestion[] {
   const rng: Rng = mulberry32(hashString(`${dayKey}:${levelSlug}`));
   const base = baseDifficulty(order);
-  const rotation = ["logic_number", "pattern_sequence", "word_scramble"] as const;
-  const offset = randInt(rng, 0, rotation.length - 1);
+  const offset = randInt(rng, 0, GENERATORS.length - 1);
 
   const out: DraftQuestion[] = [];
   for (let i = 0; i < count; i++) {
-    const type = rotation[(offset + i) % rotation.length];
+    const generator = GENERATORS[(offset + i) % GENERATORS.length];
     const difficulty = clamp(base + randInt(rng, -1, 0), 1, 5);
-    out.push(
-      type === "logic_number"
-        ? logicNumber(rng, difficulty)
-        : type === "pattern_sequence"
-          ? patternSequence(rng, difficulty)
-          : wordScramble(rng, difficulty),
-    );
+    out.push(generator(rng, difficulty));
   }
   return out;
 }

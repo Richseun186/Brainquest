@@ -11,6 +11,12 @@ export const QUESTION_TYPES = [
   "word_scramble",
   "odd_one_out",
   "spot_difference",
+  "maths_fun",
+  "quantitative_reasoning",
+  "synonym",
+  "antonym",
+  "figure_of_speech",
+  "sentence_fill",
 ] as const;
 
 export type QuestionType = (typeof QUESTION_TYPES)[number];
@@ -23,6 +29,12 @@ export const QUESTION_TYPE_LABELS: Record<QuestionType, { label: string; emoji: 
   word_scramble: { label: "Word Scramble", emoji: "🔤", blurb: "Unjumble the letters" },
   odd_one_out: { label: "Odd One Out", emoji: "🕵️", blurb: "Spot the stranger" },
   spot_difference: { label: "Spot the Difference", emoji: "🔍", blurb: "Two pictures, one change" },
+  maths_fun: { label: "Maths Fun", emoji: "➕", blurb: "Play with numbers" },
+  quantitative_reasoning: { label: "Quantitative Reasoning", emoji: "🧮", blurb: "Think with numbers and patterns" },
+  synonym: { label: "Synonyms", emoji: "🔁", blurb: "Which word means the same?" },
+  antonym: { label: "Antonyms", emoji: "↔️", blurb: "Which word means the opposite?" },
+  figure_of_speech: { label: "Figures of Speech", emoji: "🎭", blurb: "Name the expression" },
+  sentence_fill: { label: "Fill in the Blank", emoji: "✍️", blurb: "Complete the sentence" },
 };
 
 export const HELP_TYPES = ["hint", "fifty_fifty", "skip"] as const;
