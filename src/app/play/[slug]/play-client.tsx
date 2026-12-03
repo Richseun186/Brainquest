@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { OwlMascot, type OwlMood } from "@/components/owl-mascot";
 import { HelpIcons } from "@/components/help-icons";
+import { ProgressBar } from "@/components/progress-bar";
 import { TryAgainCard } from "@/components/try-again-card";
 import { useSound } from "@/components/sound-provider";
 import { burstConfetti, levelUpConfetti } from "@/lib/confetti";
@@ -254,29 +255,26 @@ export function PlayClient({
   /* ---------------------------------------------------------------------- */
   /*  Playing                                                               */
   /* ---------------------------------------------------------------------- */
-  const progress = total > 0 ? Math.min(100, Math.round((answered / total) * 100)) : 0;
   const typeMeta = QUESTION_TYPE_LABELS[question.type];
 
   return (
     <>
       {/* Top bar */}
       <section className="card p-4">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2">
             <span
               className={cn(
-                "token-3d flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br text-2xl",
+                "token-3d flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-2xl",
                 level.accent,
               )}
               aria-hidden
             >
               {level.badgeEmoji}
             </span>
-            <div>
-              <p className="font-display text-lg font-extrabold leading-none">{level.title}</p>
-              <p className="text-xs font-bold muted">
-                🎯 {level.checkpointTarget} to pass · ✅ {correctCount} correct
-              </p>
+            <div className="min-w-0">
+              <p className="truncate font-display text-lg font-extrabold leading-none">{level.title}</p>
+              <p className="text-xs font-bold muted">Question {Math.min(answered + 1, total)} of {total}</p>
             </div>
           </div>
           <div className="text-right">
@@ -285,23 +283,36 @@ export function PlayClient({
           </div>
         </div>
 
-        <div className="mt-3 flex items-center gap-2">
-          <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
-            <motion.div
-              className="h-full rounded-full bg-gradient-to-r from-brand-400 to-brand-600 shadow-[0_0_12px_rgba(47,131,255,0.6)]"
-              animate={{ width: `${progress}%` }}
-              transition={{ duration: 0.4 }}
-            />
+        {/* Question progress */}
+        <ProgressBar
+          value={answered}
+          max={total}
+          tone="brand"
+          className="mt-3"
+          label={`Question ${Math.min(answered, total)} of ${total} answered`}
+        />
+
+        {/* Checkpoint progress */}
+        <div className="mt-3">
+          <div className="flex items-center justify-between gap-2 text-xs font-bold">
+            <span className="muted">🎯 Checkpoint</span>
+            <span className={passed ? "text-emerald-600 dark:text-emerald-300" : "muted"}>
+              {correctCount} of {level.checkpointTarget} correct to pass
+            </span>
           </div>
-          <span className="text-xs font-extrabold muted">
-            {Math.min(answered + 1, total)} / {total}
-          </span>
+          <ProgressBar
+            value={correctCount}
+            max={level.checkpointTarget}
+            tone="mint"
+            className="mt-1.5"
+            label="Correct answers toward the checkpoint"
+          />
         </div>
       </section>
 
       {/* Question card */}
       <section className="card mt-4 p-5">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="chip bg-grape/15 text-purple-800 dark:text-purple-200">
             {typeMeta.emoji} {typeMeta.label}
           </span>

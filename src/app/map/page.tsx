@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AppShell, type ShellUser } from "@/components/app-shell";
 import { HelpIcons } from "@/components/help-icons";
 import { LevelPath } from "@/components/level-path";
+import { ProgressBar } from "@/components/progress-bar";
 import { TryAgainCard } from "@/components/try-again-card";
 import { TimezoneSync } from "@/components/timezone-sync";
 import { LEVEL_BY_SLUG } from "@/lib/levels";
@@ -44,6 +45,10 @@ export default async function MapPage() {
   const showTryAgain = currentSession?.status === "failed";
   const showUnlocked = currentSession?.status === "passed";
 
+  const totalLevels = levels.length;
+  const passedToday = levels.filter((l) => l.passedToday).length;
+  const unlockedCount = levels.filter((l) => l.state !== "locked").length;
+
   const user: ShellUser = {
     nickname: profile.nickname,
     avatarEmoji: profile.avatarEmoji,
@@ -83,6 +88,40 @@ export default async function MapPage() {
           <span className="chip bg-brand-500/10 text-brand-600 dark:text-brand-300">
             🏅 Best streak {profile.longestStreak}
           </span>
+        </div>
+
+        {/* Progress */}
+        <div className="mt-4 space-y-3">
+          <div>
+            <div className="flex items-center justify-between gap-2 text-xs font-bold muted">
+              <span>Today&apos;s quest</span>
+              <span>
+                {passedToday} of {totalLevels} levels passed
+              </span>
+            </div>
+            <ProgressBar
+              value={passedToday}
+              max={totalLevels}
+              tone="mint"
+              className="mt-1.5"
+              label="Levels passed today"
+            />
+          </div>
+          <div>
+            <div className="flex items-center justify-between gap-2 text-xs font-bold muted">
+              <span>Adventure</span>
+              <span>
+                {unlockedCount} of {totalLevels} levels unlocked
+              </span>
+            </div>
+            <ProgressBar
+              value={unlockedCount}
+              max={totalLevels}
+              tone="brand"
+              className="mt-1.5"
+              label="Levels unlocked"
+            />
+          </div>
         </div>
       </section>
 
