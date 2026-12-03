@@ -2,7 +2,7 @@
  * Illustration generation for auto-generated questions.
  *
  * Reuses the same text-to-image endpoint the seed script uses, uploading the
- * result to Vercel Blob. Best-effort: callers treat a throw as "skip this
+ * result to Supabase Storage. Best-effort: callers treat a throw as "skip this
  * question" so a flaky image service never blocks the daily job.
  */
 import { uploadBytes } from "@/server/blob";
@@ -13,7 +13,7 @@ function shortId(): string {
   return Math.random().toString(36).slice(2, 8);
 }
 
-/** Generate one illustration from a prompt and return its public Blob URL. */
+/** Generate one illustration from a prompt and return its public storage URL. */
 export async function generateIllustration(prompt: string, key: string, timeoutMs = 25000): Promise<string> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);

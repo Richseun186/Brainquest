@@ -1,8 +1,8 @@
 /**
- * Seed BrainQuest with its six levels and 60 questions (10 per level).
+ * Seed BrainQuest with its six levels and curated questions.
  *
  *   npm run seed              # levels + questions only
- *   npm run seed -- --images  # also generate + upload illustrations to Vercel Blob
+ *   npm run seed -- --images  # also generate + upload illustrations to Supabase Storage
  *
  * Idempotent: levels upsert on `slug`, questions upsert on `slug`, so you can
  * re-run it safely after editing the content bank.
@@ -13,8 +13,8 @@ loadEnv({ path: ".env.local" });
 loadEnv({ path: ".env" });
 
 import { count } from "drizzle-orm";
-import { neon } from "@neondatabase/serverless";
-import { drizzle } from "drizzle-orm/neon-http";
+import postgres from "postgres";
+import { drizzle } from "drizzle-orm/postgres-js";
 import * as schema from "../src/server/db/schema";
 import { questions, levels } from "../src/server/db/schema";
 import { LEVEL_DEFINITIONS } from "../src/lib/levels";
@@ -22,12 +22,14 @@ import { SEED_QUESTIONS } from "../src/server/db/seed-data/questions";
 import { generateAndUploadImage } from "./lib/images";
 
 const WITH_IMAGES = process.argv.includes("--images") || process.env.WITH_IMAGES === "1";
+let sqlClient: ReturnType<typeof postgres> | undefined;
 
 async function main() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set. Add it to .env.local first.");
 
-  const db = drizzle(neon(url), { schema, casing: "snake_case" });
+  sqlClient = postgres(url, { max: 1, prepare: false });
+  const db = drizzle(sqlClient, { schema, casing: "snake_case" });
   console.log("🌱 Seeding BrainQuest…");
 
   /* Levels ---------------------------------------------------------------- */
@@ -131,12 +133,14 @@ async function main() {
   const [{ value: questionCount }] = await db.select({ value: count() }).from(questions);
 
   console.log(`✅ Seeded ${levelIdBySlug.size} levels and ${created} questions.`);
-  if (WITH_IMAGES) console.log(`🖼️  Uploaded ${withImages} illustrations to Vercel Blob.`);
+  if (WITH_IMAGES) console.log(`🖼️  Uploaded ${withImages} illustrations to Supabase Storage.`);
   console.log(`📚 Question bank now holds ${questionCount} rows.`);
   console.log("   Tip: run `npm run db:studio` to browse the data.");
+  await sqlClient.end();
 }
 
-main().catch((error) => {
+main().catch(async (error) => {
   console.error("❌ Seed failed:", error);
+  await sqlClient?.end({ timeout: 1 });
   process.exit(1);
 });

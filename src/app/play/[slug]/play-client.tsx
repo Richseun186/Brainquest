@@ -326,7 +326,7 @@ export function PlayClient({
         </div>
 
         {question.imageUrl ? (
-          // Question illustrations come from Vercel Blob.
+          // Question illustrations use public storage URLs.
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={question.imageUrl}

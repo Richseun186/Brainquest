@@ -25,11 +25,12 @@ const withPWA = withPWAInit({
 const nextConfig = {
   reactStrictMode: true,
   // Type-checking is covered by `npm run typecheck`; linting is not required for
-  // a deterministic production build on Vercel.
+  // a deterministic production build.
   eslint: { ignoreDuringBuilds: true },
   images: {
-    // Vercel Blob + the inline illustration generator used at seed time.
+    // Supabase Storage + legacy Vercel Blob URLs during asset migration.
     remotePatterns: [
+      { protocol: "https", hostname: "*.supabase.co", pathname: "/storage/v1/object/public/**" },
       { protocol: "https", hostname: "*.public.blob.vercel-storage.com" },
       { protocol: "https", hostname: "core-normal.trae.ai" },
     ],

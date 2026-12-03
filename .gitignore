@@ -32,8 +32,9 @@ yarn-error.log*
 .env
 .env*.local
 
-# vercel
-.vercel
+# local hosting metadata
+/.vercel/
+/.netlify/
 
 # typescript
 *.tsbuildinfo

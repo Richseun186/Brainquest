@@ -1,4 +1,4 @@
-import { put } from "@vercel/blob";
+import { uploadBytes } from "../../src/server/blob";
 
 const IMAGE_ENDPOINT = "https://core-normal.trae.ai/api/ide/v1/text_to_image";
 
@@ -18,28 +18,23 @@ function slugify(input: string) {
 }
 
 /**
- * Generate a question illustration from a text prompt and upload it to Vercel
- * Blob. Returns the public URL. Requires BLOB_READ_WRITE_TOKEN.
+ * Generate a question illustration from a text prompt and upload it to
+ * Supabase Storage. Returns the public URL.
  */
 export async function generateAndUploadImage(
   prompt: string,
   opts: { key: string; imageSize?: ImageSize } = { key: "image" },
 ): Promise<string> {
-  const token = process.env.BLOB_READ_WRITE_TOKEN;
-  if (!token) throw new Error("BLOB_READ_WRITE_TOKEN is required to upload illustrations.");
-
   const url = `${IMAGE_ENDPOINT}?prompt=${encodeURIComponent(prompt)}&image_size=${opts.imageSize ?? "square_hd"}`;
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Illustration generation failed (${res.status}).`);
 
   const contentType = res.headers.get("content-type") ?? "image/png";
   const bytes = Buffer.from(await res.arrayBuffer());
-
-  const blob = await put(`questions/${opts.key}-${slugify(prompt).slice(0, 40)}.png`, bytes, {
-    access: "public",
-    addRandomSuffix: true,
+  const uploaded = await uploadBytes(
+    `questions/${opts.key}-${slugify(prompt).slice(0, 40)}.png`,
+    bytes,
     contentType,
-    token,
-  });
-  return blob.url;
+  );
+  return uploaded.url;
 }

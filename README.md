@@ -34,7 +34,7 @@ built to run fast on low-end phones and install as a PWA.
 - **Friendly owl mascot** that reacts to right/wrong answers, bright playful UI, light/dark mode, large tap targets.
 - **Server-side answer validation** — the correct answer is *never* sent to the browser before you submit.
 - **PWA** — installable, works offline for the app shell. Mutable sound effects (Howler.js).
-- **Admin page** — add/edit questions and upload illustrations to Vercel Blob.
+- **Admin page** — add/edit questions and upload illustrations to Supabase Storage.
 
 ---
 
@@ -45,12 +45,13 @@ built to run fast on low-end phones and install as a PWA.
 | Framework | Next.js 15 (App Router, TypeScript, React 19) |
 | Styling / motion | Tailwind CSS v3, Framer Motion |
 | Backend | Next.js Server Actions + Route Handlers (no separate server) |
-| Database | Neon Postgres (Vercel Marketplace) |
+| Database | Supabase Postgres |
 | ORM | Drizzle ORM + drizzle-kit migrations |
 | Auth | Auth.js v5 username/password sign-in, with optional Google sign-in and a private student profile |
-| Images | Vercel Blob |
-| Leaderboard & help counters | Upstash Redis (Vercel Marketplace) |
-| Scheduled jobs | External scheduler (e.g. UptimeRobot) pinging `/api/cron/*` |
+| Images | Supabase Storage |
+| Leaderboard & help counters | Upstash Redis |
+| Hosting | Netlify (Next.js runtime) |
+| Scheduled jobs | Netlify Scheduled Functions calling `/api/cron/*` |
 | Extras | canvas-confetti, Howler.js, next-pwa, next-themes |
 
 ---
@@ -95,7 +96,7 @@ brainquest/
 
 ## 🚀 Local development
 
-**Prerequisites:** Node ≥ 20, a Neon Postgres database, an Upstash Redis database.
+**Prerequisites:** Node ≥ 20, a Supabase project, and an Upstash Redis database.
 
 ```bash
 # 1. Install dependencies
@@ -103,14 +104,14 @@ npm install
 
 # 2. Configure environment
 cp .env.example .env.local
-#    → fill in DATABASE_URL, AUTH_SECRET, UPSTASH_REDIS_REST_* (see the table below)
+#    -> fill in Supabase, Auth.js, and Upstash values (see the table below)
 
 # 3. Create the database tables
 npm run db:migrate           # applies src/server/db/migrations
 
-# 4. Seed 6 levels + 60 questions (10 per level)
+# 4. Seed 6 levels + the curated question bank
 npm run seed
-#    optional: generate + upload illustrations to Vercel Blob (needs BLOB_READ_WRITE_TOKEN)
+#    optional: generate + upload illustrations to Supabase Storage
 npm run seed -- --images
 
 # 5. Run it
@@ -124,14 +125,17 @@ npm run dev                  # http://localhost:3000
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `DATABASE_URL` | ✅ | Neon Postgres connection string (use the **pooled** one). |
+| `DATABASE_URL` | ✅ | Supabase Postgres transaction-pooler URL for app requests. |
+| `MIGRATION_DATABASE_URL` | ✅ | Supabase session-pooler URL for schema migrations. |
+| `SUPABASE_URL` | ⬜* | Supabase project URL, used for image uploads. |
+| `SUPABASE_SERVICE_ROLE_KEY` | ⬜* | Server-only key for Storage uploads; never expose to the browser. |
+| `SUPABASE_STORAGE_BUCKET` | ⬜* | Public image bucket name (default `question-images`). |
 | `AUTH_SECRET` | ✅ | Auth.js session encryption. `openssl rand -base64 32`. |
 | `UPSTASH_REDIS_REST_URL` | ✅ | Upstash Redis REST URL (leaderboard + help counters + rate limit). |
 | `UPSTASH_REDIS_REST_TOKEN` | ✅ | Upstash Redis REST token. |
 | `CRON_SECRET` | ✅ | Protects the `/api/cron/*` endpoints (sent as `?secret=` by your scheduler). |
-| `BLOB_READ_WRITE_TOKEN` | ⬜* | Vercel Blob — needed for image uploads / `seed --images`. |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | ⬜ | Optional Google sign-in. Username/password sign-in needs no email configuration. |
-| `AUTH_URL` | ⬜ | Your deployed URL (e.g. `https://brainquest.vercel.app`). |
+| `AUTH_URL` | ⬜ | Your primary Netlify URL (e.g. `https://brainquest.netlify.app`). |
 | `ADMIN_EMAILS` | ⬜ | Comma-separated emails allowed into `/admin`. |
 | `AI_API_KEY` | ⬜ | OpenAI-compatible key — enables AI-generated picture questions. |
 | `AI_BASE_URL` | ⬜ | Any OpenAI-compatible endpoint (default `https://api.openai.com/v1`). |
@@ -139,7 +143,7 @@ npm run dev                  # http://localhost:3000
 | `AI_QUESTIONS_PER_LEVEL` | ⬜ | AI picture questions per level per day (default `2`, `0` disables). |
 | `GENERATE_REVIEW_AI` | ⬜ | Set to `1` to route AI questions to the `/admin` review queue instead of auto-publishing. |
 
-\* Blob is only required if you upload images. The game runs without it.
+\* Supabase Storage variables are only required if you upload or generate images.
 Username/password sign-in is always available. Google sign-in is optional.
 There is no email-based or self-service password reset; forgotten passwords require manual help from the site administrator.
 
@@ -154,128 +158,91 @@ There is no email-based or self-service password reset; forgotten passwords requ
 | `npm run db:migrate` | Apply pending migrations. |
 | `npm run db:push` | Push schema without a migration file (quick dev). |
 | `npm run db:studio` | Open Drizzle Studio. |
-| `npm run seed` | Upsert levels + 60 questions. `-- --images` to also upload art. |
+| `npm run seed` | Upsert levels + questions. `-- --images` to also upload art. |
 | `npm run images:upload` | Backfill illustrations for questions missing `image_url`. |
+| `npm run assets:migrate` | Copy legacy Vercel Blob images to the Supabase public bucket and update their URLs. |
 | `node scripts/gen-icons.mjs` | Regenerate PWA icons (zero-dependency). |
 | `node scripts/gen-sounds.mjs` | Regenerate the WAV sound effects. |
 
 ---
 
-## ☁️ Deploy to Vercel — step by step
+## ☁️ Deploy to Netlify + Supabase
 
-### 1. Push the code to GitHub
+The repository includes `netlify.toml`. Netlify's Next.js adapter handles App
+Router pages, route handlers, and Server Actions. The configured build runs
+pending Drizzle migrations before building the app.
 
-```bash
-git init && git add -A && git commit -m "BrainQuest"
-git branch -M main
-git remote add origin https://github.com/<you>/brainquest.git
-git push -u origin main
-```
+### 1. Create Supabase resources
 
-### 2. Import the project on Vercel
+1. Create a Supabase project and keep its database password private.
+2. In **Project Settings → Database → Connect**, copy a **Transaction pooler**
+   connection string for `DATABASE_URL` and a **Session pooler** string for
+   `MIGRATION_DATABASE_URL`.
+3. In **Storage**, create a **public** bucket named `question-images`.
+4. Copy the project URL and service-role key for the server-only storage settings.
 
-1. Go to **vercel.com → Add New → Project** and import the GitHub repo.
-2. Framework preset is auto-detected as **Next.js**. Leave the build settings as-is
-   (Build Command `next build`, Output `.next`). Don't deploy yet.
+`DATABASE_URL` is for serverless app queries. `MIGRATION_DATABASE_URL` is for
+Drizzle schema changes during builds. Never expose the service-role key with a
+`NEXT_PUBLIC_` prefix.
 
-### 3. Add the Neon Postgres integration
+### 2. Import the repository into Netlify
 
-1. In the project, open the **Storage** tab → **Create Database** → **Neon** (Marketplace).
-2. Create the database and **Connect** it to this project.
-3. Vercel injects `DATABASE_URL` automatically for all environments.
+1. In Netlify, choose **Add new site → Import an existing project** and select
+   the BrainQuest GitHub repository.
+2. Keep the repository's `netlify.toml` build settings. The build command is
+   `npm run db:migrate && npm run build`; do not deploy until environment
+   variables are added.
+3. Set the site’s production domain. Use that same domain for `AUTH_URL`.
 
-### 4. Add the Upstash Redis integration
+### 3. Add Netlify environment variables
 
-1. **Storage → Create Database → Upstash (Redis)** → create and connect it.
-2. This injects `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
+Add these in **Site configuration → Environment variables**, scoped to
+**Production** (and Preview if you use deploy previews):
 
-### 5. Create a Vercel Blob store (for images)
-
-1. **Storage → Create → Blob** → create and connect it.
-2. This injects `BLOB_READ_WRITE_TOKEN`.
-
-### 6. Add the remaining environment variables
-
-**Project → Settings → Environment Variables** (apply to Production + Preview):
-
-| Key | Value |
+| Key | Purpose |
 | --- | --- |
-| `AUTH_SECRET` | output of `openssl rand -base64 32` |
-| `CRON_SECRET` | a long random string |
-| `AUTH_URL` | `https://<your-project>.vercel.app` |
-| `ADMIN_EMAILS` | your email (so you can reach `/admin`) |
-| `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | Google sign-in (optional) |
+| `DATABASE_URL` | Supabase Transaction pooler connection string. |
+| `MIGRATION_DATABASE_URL` | Supabase Session pooler connection string. |
+| `SUPABASE_URL` | Supabase project URL. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only Storage upload key. |
+| `SUPABASE_STORAGE_BUCKET` | `question-images` (optional; this is the default). |
+| `AUTH_SECRET` | Auth.js session encryption secret. |
+| `AUTH_URL` | The primary Netlify site URL, including `https://`. |
+| `AUTH_TRUST_HOST` | `true`. |
+| `CRON_SECRET` | Long random secret for scheduled routes. |
+| `UPSTASH_REDIS_REST_URL` | Existing Upstash Redis REST URL. |
+| `UPSTASH_REDIS_REST_TOKEN` | Existing Upstash Redis REST token. |
+| `ADMIN_EMAILS` | Optional comma-separated admin emails. |
+| `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | Optional Google sign-in credentials. |
+| `AI_API_KEY` and related AI settings | Optional generated picture questions. |
 
-Username/password sign-in requires no email settings. Users choose a unique
-username and password during registration. Password resets are not self-service;
-forgotten passwords require manual help from the site administrator.
+The scheduled functions use `AUTH_URL` (or Netlify's `URL`) and `CRON_SECRET`
+to call the existing protected `/api/cron/*` routes.
 
-### 7. (Optional) Configure Google OAuth redirect URI
+### 4. Deploy and verify
 
-Skip this if you are using username/password only. Otherwise, in **Google Cloud Console → APIs & Services → Credentials → OAuth client**, add:
+After the first successful deploy, Netlify applies pending schema migrations.
+Seed an empty Supabase database with levels and questions using `npm run seed`.
+For an existing BrainQuest database, copy its data before switching the live
+domain; do not point the new app at an empty database if student progress must
+be preserved.
 
-- Authorised JavaScript origin: `https://<your-project>.vercel.app`
-- Authorised redirect URI: `https://<your-project>.vercel.app/api/auth/callback/google`
+Once the old database rows are imported, `npm run assets:migrate` copies any
+remaining Vercel Blob images into the `question-images` bucket and rewrites their
+URLs. Keep the old Blob store available until this finishes.
 
-### 8. Deploy
+Netlify schedules `generate-daily` daily at midnight UTC and `daily-reset`
+hourly. These are regular Netlify Scheduled Functions in
+`netlify/functions/`, separate from the Next.js API routes.
 
-Click **Deploy**. The first deploy finishes the app, but the database is still empty.
+If Google sign-in is enabled, update the Google OAuth client with:
 
-### 9. Run migrations + seed against production
+- Authorized JavaScript origin: `https://<your-netlify-domain>`
+- Authorized redirect URI: `https://<your-netlify-domain>/api/auth/callback/google`
 
-Run these once from your machine, pointing at the **production** `DATABASE_URL`
-(copy it from the Vercel Neon integration):
-
-```bash
-# with the production DATABASE_URL exported in your shell
-DATABASE_URL="postgres://…" npm run db:migrate
-DATABASE_URL="postgres://…" npm run seed
-# optional: also generate + upload question illustrations
-DATABASE_URL="postgres://…" BLOB_READ_WRITE_TOKEN="…" npm run seed -- --images
-```
-
-For an existing deployment, apply the username/password auth migration before
-deploying the new build. It adds nullable login columns and a unique username
-index without changing existing user IDs or game progress.
-
-> **Alternative:** set the Vercel **Build Command** to `npm run db:migrate && next build`
-> so migrations run on every deploy. `drizzle-kit` is a devDependency and Vercel
-> installs devDependencies during the build.
-
-### 10. Schedule the jobs
-
-The fresh-content job runs automatically: [`vercel.json`](vercel.json) registers a
-**Vercel Cron** that hits `/api/cron/generate-daily` once a day (`0 0 * * *`, UTC —
-the same clock the content day uses). Set `CRON_SECRET` in your Vercel project env
-and Vercel automatically sends it as `Authorization: Bearer $CRON_SECRET`, which
-the route already accepts. No external monitor is needed for new daily questions.
-
-The hourly **daily-reset** job still needs either a **Pro** plan cron or an
-external monitor, because Vercel's Hobby plan only allows once-a-day crons:
-
-| Monitor | URL | Interval |
-| --- | --- | --- |
-| Daily reset | `https://<your-project>.vercel.app/api/cron/daily-reset?secret=<CRON_SECRET>` | every **60 min** |
-| Fresh content (fallback / Pro plan: `0 * * * *`) | `https://<your-project>.vercel.app/api/cron/generate-daily?secret=<CRON_SECRET>` | once a **day** |
-
-Any external monitor such as **[UptimeRobot](https://uptimerobot.com)** (free)
-works — both endpoints are `GET`-only and accept the secret as a query string, so
-no headers are needed. Each returns `{"ok":true,…}`. The reset endpoint only acts
-on timezones sitting in their local 00:00–00:59 hour, so running it hourly keeps
-every student's reset precise. (Running the fresh-content job more often than once
-a day is harmless — it's idempotent and only fills what's still missing.)
-
-> **On Vercel Hobby?** Keep only the daily `generate-daily` cron in `vercel.json`
-> (as shipped) and drive `daily-reset` from an external monitor. On **Pro** you can
-> add `{ "path": "/api/cron/daily-reset", "schedule": "0 * * * *" }` to the `crons`
-> array and drop the external monitor entirely.
-
-Test either by hand:
-
-```bash
-curl "https://<your-project>.vercel.app/api/cron/generate-daily?secret=$CRON_SECRET"
-curl "https://<your-project>.vercel.app/api/cron/daily-reset?secret=$CRON_SECRET"
-```
+After smoke-testing registration, login, gameplay, uploads, and scheduled jobs
+on the Netlify URL, point your public domain to Netlify. Keep the old deployment
+and database available until the cutover is verified.
 
 ### 11. Make yourself an admin
 
@@ -316,7 +283,7 @@ Students always play *today's* paper, so the game never feels like the same shuf
 2. The **template generator** (free, deterministic, provably correct) fills the paper with
    number logic, pattern/sequence and word-scramble questions — no API key required.
 3. If an **AI provider is configured** (`AI_API_KEY`), it also drafts fresh picture riddles
-   and "4 Pics 1 Word" questions and renders their images to Vercel Blob. Every AI path is
+   and "4 Pics 1 Word" questions and stores their images in Supabase Storage. Every AI path is
    best-effort: a failure never breaks the day, it just skips that batch.
 4. Generated rows are tagged `source = "generated"` with a `day_key` and a `status`. By default
    they publish immediately; set `GENERATE_REVIEW_AI=1` to hold AI questions in a **`/admin`
@@ -326,7 +293,7 @@ Students always play *today's* paper, so the game never feels like the same shuf
    level is never under-filled even if the generator hasn't run yet.
 
 The job is **idempotent and resumable**: it upserts on the question `slug`, only creates what's
-missing, and stops at a wall-clock deadline, so re-running it (or Vercel retrying it) is safe.
+missing, and stops at a wall-clock deadline, so scheduled retries are safe.
 
 ---
 

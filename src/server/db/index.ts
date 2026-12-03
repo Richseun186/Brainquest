@@ -1,25 +1,25 @@
-import { neon } from "@neondatabase/serverless";
-import { drizzle, type NeonHttpDatabase } from "drizzle-orm/neon-http";
+import postgres from "postgres";
+import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import * as schema from "./schema";
 
-export type Database = NeonHttpDatabase<typeof schema>;
+export type Database = PostgresJsDatabase<typeof schema>;
 
 /**
- * A syntactically valid connection string used only when DATABASE_URL is not
- * configured (e.g. `next build` before the Neon integration is wired up).
- *
- * Creating the Neon HTTP client does NOT open a socket — it only validates the
- * dialect so that adapters such as Auth.js's Drizzle adapter can recognise it.
- * No connection is attempted until the first real query.
+ * A syntactically valid connection string used only during builds before the
+ * Supabase project is configured. The postgres client opens no connection
+ * until the first query.
  */
 const PLACEHOLDER_URL = "postgresql://brainquest:brainquest@localhost:5432/brainquest";
 
-function createDb(url: string): Database {
-  return drizzle(neon(url), { schema, casing: "snake_case" });
-}
+const sql = postgres(process.env.DATABASE_URL || PLACEHOLDER_URL, {
+  max: 1,
+  prepare: false,
+  idle_timeout: 20,
+  connect_timeout: 10,
+});
 
-/** The shared Drizzle client. Queries use the real DATABASE_URL when present. */
-export const db: Database = createDb(process.env.DATABASE_URL || PLACEHOLDER_URL);
+/** A single-connection client suits serverless Postgres poolers. */
+export const db: Database = drizzle(sql, { schema, casing: "snake_case" });
 
 /**
  * Returns the client, but fails loudly if the database is not configured —
@@ -28,7 +28,7 @@ export const db: Database = createDb(process.env.DATABASE_URL || PLACEHOLDER_URL
 export function getDb(): Database {
   if (!process.env.DATABASE_URL) {
     throw new Error(
-      'Missing required environment variable "DATABASE_URL". Add it to .env.local (dev) or Vercel project settings (prod).',
+      'Missing required environment variable "DATABASE_URL". Add the Supabase connection string to .env.local or Netlify environment variables.',
     );
   }
   return db;

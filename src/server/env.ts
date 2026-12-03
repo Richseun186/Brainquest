@@ -2,7 +2,7 @@
  * Environment access.
  *
  * Everything is read lazily so that `next build` succeeds even before the
- * Vercel/Neon/Upstash integrations are wired up. Missing variables only throw
+ * Supabase/Upstash integrations are wired up. Missing variables only throw
  * when a code path actually needs them at request time.
  */
 
@@ -10,7 +10,7 @@ export function requiredEnv(name: string): string {
   const value = process.env[name];
   if (!value || value.length === 0) {
     throw new Error(
-      `Missing required environment variable "${name}". Add it to .env.local (dev) or Vercel project settings (prod).`,
+      `Missing required environment variable "${name}". Add it to .env.local (dev) or Netlify environment variables (prod).`,
     );
   }
   return value;

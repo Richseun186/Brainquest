@@ -4,8 +4,8 @@
  *   npm run images:upload            # only questions with no imageUrl
  *   npm run images:upload -- --all   # regenerate every illustration
  *
- * Generates an image from each question's `imagePrompt` and stores it in Vercel
- * Blob, then writes the public URL back to the row.
+ * Generates an image from each question's `imagePrompt` and stores it in Supabase
+ * Storage, then writes the public URL back to the row.
  */
 import { config as loadEnv } from "dotenv";
 
@@ -13,13 +13,14 @@ loadEnv({ path: ".env.local" });
 loadEnv({ path: ".env" });
 
 import { eq } from "drizzle-orm";
-import { neon } from "@neondatabase/serverless";
-import { drizzle } from "drizzle-orm/neon-http";
+import postgres from "postgres";
+import { drizzle } from "drizzle-orm/postgres-js";
 import * as schema from "../src/server/db/schema";
 import { questions } from "../src/server/db/schema";
 import { generateAndUploadImage } from "./lib/images";
 
 const ALL = process.argv.includes("--all");
+let sqlClient: ReturnType<typeof postgres> | undefined;
 
 /** Split a stored `imagePrompt` into one prompt (or four for a 4-pics question). */
 function promptsFor(q: { type: string; imagePrompt: string | null }): string[] {
@@ -36,11 +37,8 @@ function promptsFor(q: { type: string; imagePrompt: string | null }): string[] {
 async function main() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set. Add it to .env.local first.");
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
-    throw new Error("BLOB_READ_WRITE_TOKEN is not set. Connect a Blob store first.");
-  }
-
-  const db = drizzle(neon(url), { schema, casing: "snake_case" });
+  sqlClient = postgres(url, { max: 1, prepare: false });
+  const db = drizzle(sqlClient, { schema, casing: "snake_case" });
   const all = await db.select().from(questions);
   // Missing art = no single image, and no four-pics image set.
   const rows = ALL
@@ -72,9 +70,11 @@ async function main() {
     }
   }
   console.log(`✅ Uploaded ${ok}/${rows.length} illustrations.`);
+  await sqlClient.end();
 }
 
-main().catch((error) => {
+main().catch(async (error) => {
   console.error("❌ Image upload failed:", error);
+  await sqlClient?.end({ timeout: 1 });
   process.exit(1);
 });
