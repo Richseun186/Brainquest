@@ -242,22 +242,33 @@ index without changing existing user IDs or game progress.
 > so migrations run on every deploy. `drizzle-kit` is a devDependency and Vercel
 > installs devDependencies during the build.
 
-### 10. Schedule the jobs (UptimeRobot)
+### 10. Schedule the jobs
 
-There is no `vercel.json`, so nothing runs on its own — ping the two endpoints
-from an external monitor such as **[UptimeRobot](https://uptimerobot.com)** (free).
-Both are `GET`-only and accept the secret as a query string, so no headers are
-needed. Create two **HTTP(s)** monitors pointing at:
+The fresh-content job runs automatically: [`vercel.json`](vercel.json) registers a
+**Vercel Cron** that hits `/api/cron/generate-daily` once a day (`0 0 * * *`, UTC —
+the same clock the content day uses). Set `CRON_SECRET` in your Vercel project env
+and Vercel automatically sends it as `Authorization: Bearer $CRON_SECRET`, which
+the route already accepts. No external monitor is needed for new daily questions.
+
+The hourly **daily-reset** job still needs either a **Pro** plan cron or an
+external monitor, because Vercel's Hobby plan only allows once-a-day crons:
 
 | Monitor | URL | Interval |
 | --- | --- | --- |
 | Daily reset | `https://<your-project>.vercel.app/api/cron/daily-reset?secret=<CRON_SECRET>` | every **60 min** |
-| Fresh content | `https://<your-project>.vercel.app/api/cron/generate-daily?secret=<CRON_SECRET>` | once a **day** |
+| Fresh content (fallback / Pro plan: `0 * * * *`) | `https://<your-project>.vercel.app/api/cron/generate-daily?secret=<CRON_SECRET>` | once a **day** |
 
-Each returns `{"ok":true,…}`. The reset endpoint only acts on timezones sitting
-in their local 00:00–00:59 hour, so running it hourly keeps every student's reset
-precise. (If your monitor can't do a full day, running the fresh-content job more
-often is harmless — it's idempotent and only fills what's still missing.)
+Any external monitor such as **[UptimeRobot](https://uptimerobot.com)** (free)
+works — both endpoints are `GET`-only and accept the secret as a query string, so
+no headers are needed. Each returns `{"ok":true,…}`. The reset endpoint only acts
+on timezones sitting in their local 00:00–00:59 hour, so running it hourly keeps
+every student's reset precise. (Running the fresh-content job more often than once
+a day is harmless — it's idempotent and only fills what's still missing.)
+
+> **On Vercel Hobby?** Keep only the daily `generate-daily` cron in `vercel.json`
+> (as shipped) and drive `daily-reset` from an external monitor. On **Pro** you can
+> add `{ "path": "/api/cron/daily-reset", "schedule": "0 * * * *" }` to the `crons`
+> array and drop the external monitor entirely.
 
 Test either by hand:
 
