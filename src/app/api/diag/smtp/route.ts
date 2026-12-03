@@ -17,6 +17,20 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   }
 
+  // Vercel's serverless runtime blocks outbound SMTP entirely (DNS resolution
+  // of any SMTP host fails with getaddrinfo EBUSY / EDNS). The diagnostic
+  // route is meaningless on Vercel — tell the operator to use Resend instead.
+  if (process.env.VERCEL === "1" || process.env.VERCEL_ENV !== undefined) {
+    return NextResponse.json({
+      ok: false,
+      error:
+        "smtp_blocked_on_vercel: Vercel blocks outbound SMTP (ports 25/465/587). " +
+        "Remove EMAIL_SERVER_* env vars and set AUTH_RESEND_KEY to send magic links " +
+        "via the Resend HTTP API instead.",
+      hint: "Set AUTH_RESEND_KEY in Vercel → Settings → Environment Variables.",
+    });
+  }
+
   const host = process.env.EMAIL_SERVER_HOST;
   const port = Number(process.env.EMAIL_SERVER_PORT ?? 587);
   const user = process.env.EMAIL_SERVER_USER;

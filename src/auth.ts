@@ -72,8 +72,21 @@ async function withRetry<T>(fn: () => Promise<T>, maxAttempts = 3): Promise<T> {
   throw lastError;
 }
 
+/**
+ * Vercel's serverless runtime blocks outbound SMTP (ports 25/465/587) entirely,
+ * so any raw-SMTP provider fails with `getaddrinfo EBUSY` / `EDNS`. On Vercel
+ * we skip the SMTP provider and rely on an HTTP-based email API (Resend).
+ */
+const IS_VERCEL = process.env.VERCEL === "1" || process.env.VERCEL_ENV !== undefined;
+
 // Generic SMTP (including Gmail SMTP with a Google App Password).
-if (process.env.EMAIL_SERVER_HOST && process.env.EMAIL_SERVER_USER && process.env.EMAIL_SERVER_PASSWORD) {
+// Skipped on Vercel — outbound SMTP is blocked there; use Resend instead.
+if (
+  !IS_VERCEL &&
+  process.env.EMAIL_SERVER_HOST &&
+  process.env.EMAIL_SERVER_USER &&
+  process.env.EMAIL_SERVER_PASSWORD
+) {
   const port = Number(process.env.EMAIL_SERVER_PORT ?? 587);
   const from = optionalEnv("EMAIL_FROM") ?? `BrainQuest <${process.env.EMAIL_SERVER_USER}>`;
   providers.push(
@@ -121,6 +134,14 @@ if (process.env.EMAIL_SERVER_HOST && process.env.EMAIL_SERVER_USER && process.en
         }
       },
     }),
+  );
+}
+
+// Warn on Vercel if SMTP credentials are present but being ignored.
+if (IS_VERCEL && process.env.EMAIL_SERVER_HOST && process.env.EMAIL_SERVER_USER) {
+  console.warn(
+    "[auth] EMAIL_SERVER_* is set but SMTP is disabled on Vercel (outbound SMTP is blocked). " +
+      "Remove EMAIL_SERVER_* and set AUTH_RESEND_KEY to enable magic-link sign-in via the Resend HTTP API.",
   );
 }
 
