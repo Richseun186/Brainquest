@@ -59,6 +59,8 @@ export const users = pgTable(
     email: text("email").unique(),
     emailVerified: timestamp("email_verified", { withTimezone: true }),
     image: text("image"),
+    username: varchar("username", { length: 32 }),
+    passwordHash: text("password_hash"),
 
     // BrainQuest profile — nickname is what other students see (privacy).
     nickname: varchar("nickname", { length: 32 }),
@@ -80,6 +82,7 @@ export const users = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    uniqueIndex("users_username_unique").on(t.username),
     index("users_school_id_idx").on(t.schoolId),
     index("users_class_id_idx").on(t.classId),
     index("users_email_idx").on(t.email),

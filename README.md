@@ -45,7 +45,7 @@ built to run fast on low-end phones and install as a PWA.
 | Backend | Next.js Server Actions + Route Handlers (no separate server) |
 | Database | Neon Postgres (Vercel Marketplace) |
 | ORM | Drizzle ORM + drizzle-kit migrations |
-| Auth | Auth.js v5 (Google, or email magic link via Resend/SMTP) with a student **nickname** for privacy |
+| Auth | Auth.js v5 username/password sign-in, with optional Google sign-in and a private student profile |
 | Images | Vercel Blob |
 | Leaderboard & help counters | Upstash Redis (Vercel Marketplace) |
 | Scheduled jobs | External scheduler (e.g. UptimeRobot) pinging `/api/cron/*` |
@@ -128,11 +128,7 @@ npm run dev                  # http://localhost:3000
 | `UPSTASH_REDIS_REST_TOKEN` | ✅ | Upstash Redis REST token. |
 | `CRON_SECRET` | ✅ | Protects the `/api/cron/*` endpoints (sent as `?secret=` by your scheduler). |
 | `BLOB_READ_WRITE_TOKEN` | ⬜* | Vercel Blob — needed for image uploads / `seed --images`. |
-| `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | ⬜ | Google sign-in. |
-| `AUTH_RESEND_KEY` | ⬜ | Email magic link via Resend (needs a verified domain for real users). |
-| `EMAIL_SERVER_HOST` / `EMAIL_SERVER_PORT` / `EMAIL_SERVER_USER` / `EMAIL_SERVER_PASSWORD` | ⬜ | Email magic link via SMTP (Gmail: use a Google App Password). Works on Vercel on ports 465/587. |
-| `EMAIL_FROM` | ⬜ | "From" address for magic-link emails. Must be a verified sender. |
-| `UV_THREADPOOL_SIZE` | ⬜ | Optional; raise libuv's DNS threadpool (e.g. `8`) to reduce intermittent `getaddrinfo EBUSY` on Vercel. |
+| `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | ⬜ | Optional Google sign-in. Username/password sign-in needs no email configuration. |
 | `AUTH_URL` | ⬜ | Your deployed URL (e.g. `https://brainquest.vercel.app`). |
 | `ADMIN_EMAILS` | ⬜ | Comma-separated emails allowed into `/admin`. |
 | `AI_API_KEY` | ⬜ | OpenAI-compatible key — enables AI-generated picture questions. |
@@ -142,7 +138,8 @@ npm run dev                  # http://localhost:3000
 | `GENERATE_REVIEW_AI` | ⬜ | Set to `1` to route AI questions to the `/admin` review queue instead of auto-publishing. |
 
 \* Blob is only required if you upload images. The game runs without it.
-At least one sign-in method (Google, Resend, or SMTP) must be configured for anyone to sign in.
+Username/password sign-in is always available. Google sign-in is optional.
+There is no email-based or self-service password reset; forgotten passwords require manual help from the site administrator.
 
 ### Scripts
 
@@ -205,34 +202,18 @@ git push -u origin main
 | `CRON_SECRET` | a long random string |
 | `AUTH_URL` | `https://<your-project>.vercel.app` |
 | `ADMIN_EMAILS` | your email (so you can reach `/admin`) |
-| **Email sign-in — pick one:** | |
-| `EMAIL_SERVER_HOST` / `EMAIL_SERVER_PORT` / `EMAIL_SERVER_USER` / `EMAIL_SERVER_PASSWORD` / `EMAIL_FROM` | SMTP relay, e.g. Gmail SMTP (**works on Vercel** via port 465 or 587) |
-| `AUTH_RESEND_KEY` / `EMAIL_FROM` | Resend (needs a verified domain for real users) |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | Google sign-in (optional) |
 
-> **Gmail SMTP:** Set `EMAIL_SERVER_HOST=smtp.gmail.com`,
-> `EMAIL_SERVER_PORT=465` (implicit TLS; 587/STARTTLS also works), and
-> `EMAIL_SERVER_USER` to your Gmail address. Turn on 2-Step Verification in
-> Google Account security, create an App Password, and set it as
-> `EMAIL_SERVER_PASSWORD` (not your normal Google password). Set `EMAIL_FROM`
-> to the same Gmail address. App Passwords may be unavailable for some
-> managed/workspace accounts or accounts with Advanced Protection.
-
-> **SMTP on Vercel / `getaddrinfo EBUSY`:** Vercel only blocks outbound
-> **port 25**; ports **465 and 587 are open**, so Nodemailer works there. An
-> intermittent `getaddrinfo EBUSY` is a DNS/libuv-threadpool failure (not a
-> port block) — set `UV_THREADPOOL_SIZE=8` in Vercel's env vars to increase the
-> DNS threadpool, and prefer port 465. The transporter is pooled and reused, so
-> warm invocations avoid repeat DNS lookups and handshakes.
+Username/password sign-in requires no email settings. Users choose a unique
+username and password during registration. Password resets are not self-service;
+forgotten passwords require manual help from the site administrator.
 
 ### 7. (Optional) Configure Google OAuth redirect URI
 
-Skip this if you are using email sign-in. Otherwise, in **Google Cloud Console → APIs & Services → Credentials → OAuth client**, add:
+Skip this if you are using username/password only. Otherwise, in **Google Cloud Console → APIs & Services → Credentials → OAuth client**, add:
 
 - Authorised JavaScript origin: `https://<your-project>.vercel.app`
 - Authorised redirect URI: `https://<your-project>.vercel.app/api/auth/callback/google`
-
-(For magic links, set `AUTH_URL` to your deployed URL so the callback links are correct.)
 
 ### 8. Deploy
 
@@ -250,6 +231,10 @@ DATABASE_URL="postgres://…" npm run seed
 # optional: also generate + upload question illustrations
 DATABASE_URL="postgres://…" BLOB_READ_WRITE_TOKEN="…" npm run seed -- --images
 ```
+
+For an existing deployment, apply the username/password auth migration before
+deploying the new build. It adds nullable login columns and a unique username
+index without changing existing user IDs or game progress.
 
 > **Alternative:** set the Vercel **Build Command** to `npm run db:migrate && next build`
 > so migrations run on every deploy. `drizzle-kit` is a devDependency and Vercel
@@ -281,8 +266,9 @@ curl "https://<your-project>.vercel.app/api/cron/daily-reset?secret=$CRON_SECRET
 
 ### 11. Make yourself an admin
 
-Sign in with the email you put in `ADMIN_EMAILS`, then visit `/admin` to add
-questions, upload illustrations and edit answers.
+If Google sign-in is enabled, sign in with the Google account listed in
+`ADMIN_EMAILS`, then visit `/admin` to add questions, upload illustrations and
+edit answers. Username registrations are students by default.
 
 ---
 

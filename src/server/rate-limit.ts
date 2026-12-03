@@ -52,6 +52,6 @@ export const RATE_LIMITS = {
   startSession: { bucket: "session", limit: 12, windowSec: 60 },
   /** Admin writes: 60 / minute per admin. */
   adminWrite: { bucket: "admin", limit: 60, windowSec: 60 },
-  /** Magic-link / auth attempts by IP. */
+  /** Authentication attempts by IP. */
   auth: { bucket: "auth", limit: 20, windowSec: 60 },
 } as const;

@@ -5,10 +5,12 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { unstable_update } from "@/auth";
 import { db } from "@/server/db";
-import { classes, schools } from "@/server/db/schema";
+import { classes, schools, users } from "@/server/db/schema";
 import { getProfile, updateProfile } from "@/server/data/profile";
 import { DEFAULT_TIMEZONE, isValidTimeZone } from "@/lib/day";
 import type { ActionResponse } from "@/server/actions/game";
+import { checkAuthRateLimit } from "@/server/auth-limits";
+import { hashPassword } from "@/server/password";
 
 const onboardingSchema = z.object({
   nickname: z
@@ -21,6 +23,8 @@ const onboardingSchema = z.object({
   timezone: z.string().max(64).optional(),
   schoolName: z.string().trim().max(160).optional(),
   className: z.string().trim().max(80).optional(),
+  username: z.string().optional(),
+  password: z.string().optional(),
 });
 
 /**
@@ -36,6 +40,39 @@ export async function completeOnboarding(
   }
   const profile = await getProfile();
   if (!profile) return { ok: false, error: "Please sign in first." };
+
+  let credentialsPatch: { username?: string; passwordHash?: string } = {};
+  if (!profile.username) {
+    const credentials = z
+      .object({
+        username: z
+          .string()
+          .trim()
+          .min(3, "Username must be at least 3 characters.")
+          .max(20, "Username must be no more than 20 characters.")
+          .regex(/^[A-Za-z0-9_]+$/, "Use letters, numbers, and underscores only.")
+          .transform((value) => value.toLowerCase()),
+        password: z
+          .string()
+          .min(8, "Password must be at least 8 characters.")
+          .max(128, "Password must be no more than 128 characters."),
+      })
+      .safeParse({ username: parsed.data.username, password: parsed.data.password });
+    if (!credentials.success) {
+      return {
+        ok: false,
+        error: credentials.error.issues[0]?.message ?? "Please choose a username and password.",
+      };
+    }
+    const allowed = await checkAuthRateLimit("account-claim", profile.id, 5, 60 * 60);
+    if (!allowed) return { ok: false, error: "Too many attempts. Please try again later." };
+    credentialsPatch = {
+      username: credentials.data.username,
+      passwordHash: await hashPassword(credentials.data.password),
+    };
+  } else if (parsed.data.username !== undefined || parsed.data.password !== undefined) {
+    return { ok: false, error: "This account already has username sign-in enabled." };
+  }
 
   let schoolId: string | null = profile.schoolId;
   let classId: string | null = profile.classId;
@@ -74,13 +111,25 @@ export async function completeOnboarding(
 
   const timezone = isValidTimeZone(parsed.data.timezone) ? parsed.data.timezone! : DEFAULT_TIMEZONE;
 
-  await updateProfile(profile.id, {
-    nickname: parsed.data.nickname,
-    avatarEmoji: parsed.data.avatarEmoji ?? profile.avatarEmoji ?? "🦉",
-    timezone,
-    schoolId,
-    classId,
-  });
+  try {
+    await db
+      .update(users)
+      .set({
+        ...credentialsPatch,
+        nickname: parsed.data.nickname,
+        avatarEmoji: parsed.data.avatarEmoji ?? profile.avatarEmoji ?? "🦉",
+        timezone,
+        schoolId,
+        classId,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, profile.id));
+  } catch (error) {
+    if ((error as { code?: string })?.code === "23505") {
+      return { ok: false, error: "That username is already taken. Please choose another." };
+    }
+    throw error;
+  }
 
   // Refresh the JWT so the new nickname/avatar appear immediately.
   await unstable_update({

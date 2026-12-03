@@ -15,11 +15,13 @@ export function OnboardingForm({
   initialAvatar,
   initialSchool,
   initialClass,
+  needsCredentialSetup,
 }: {
   initialNickname: string;
   initialAvatar: string;
   initialSchool: string;
   initialClass: string;
+  needsCredentialSetup: boolean;
 }) {
   const router = useRouter();
   const { play } = useSound();
@@ -28,11 +30,18 @@ export function OnboardingForm({
   const [avatar, setAvatar] = useState(initialAvatar);
   const [school, setSchool] = useState(initialSchool);
   const [className, setClassName] = useState(initialClass);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (needsCredentialSetup && password !== confirmPassword) {
+      setError("The passwords do not match.");
+      return;
+    }
     setSaving(true);
     setError(null);
     play("click");
@@ -50,6 +59,7 @@ export function OnboardingForm({
       timezone,
       schoolName: school,
       className,
+      ...(needsCredentialSetup ? { username, password } : {}),
     });
 
     setSaving(false);
@@ -72,6 +82,57 @@ export function OnboardingForm({
           Pick a fun nickname — your real name stays private. We only show your nickname on the leaderboard.
         </p>
       </div>
+
+      {needsCredentialSetup ? (
+        <fieldset className="mt-5 space-y-3 rounded-2xl bg-[rgb(var(--surface-2))] p-4">
+          <legend className="px-1 text-sm font-extrabold">Create your username and password</legend>
+          <p className="text-xs muted">
+            Your Google sign-in keeps your existing progress. Add these credentials to sign in without
+            email. Forgotten passwords cannot be self-reset; contact the site administrator.
+          </p>
+          <label className="block">
+            <span className="text-sm font-extrabold">Username</span>
+            <input
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              required
+              minLength={3}
+              maxLength={20}
+              pattern="[A-Za-z0-9_]+"
+              autoComplete="username"
+              placeholder="e.g. brainy_ada"
+              className="focus-ring mt-1 w-full rounded-2xl bg-[rgb(var(--surface))] px-4 py-3 text-base font-bold ring-1 ring-black/10 dark:ring-white/15"
+            />
+            <span className="mt-1 block text-xs muted">3–20 letters, numbers, or underscores.</span>
+          </label>
+          <label className="block">
+            <span className="text-sm font-extrabold">Password</span>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              minLength={8}
+              maxLength={128}
+              autoComplete="new-password"
+              className="focus-ring mt-1 w-full rounded-2xl bg-[rgb(var(--surface))] px-4 py-3 text-base font-bold ring-1 ring-black/10 dark:ring-white/15"
+            />
+          </label>
+          <label className="block">
+            <span className="text-sm font-extrabold">Confirm password</span>
+            <input
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              required
+              minLength={8}
+              maxLength={128}
+              autoComplete="new-password"
+              className="focus-ring mt-1 w-full rounded-2xl bg-[rgb(var(--surface))] px-4 py-3 text-base font-bold ring-1 ring-black/10 dark:ring-white/15"
+            />
+          </label>
+        </fieldset>
+      ) : null}
 
       {/* Avatar picker */}
       <fieldset className="mt-5">

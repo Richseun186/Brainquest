@@ -11,7 +11,7 @@ export default function AuthErrorPage() {
         </div>
         <h1 className="mt-2 text-3xl font-extrabold">We couldn&apos;t sign you in</h1>
         <p className="mt-2 muted">
-          The magic link may have expired or already been used. No worries — let&apos;s try again.
+          Sign-in didn&apos;t complete. Check your username and password, or try Google again.
         </p>
         <Link href="/signin" className="btn-primary focus-ring mt-6 w-full">
           Back to sign in

@@ -9,9 +9,15 @@ import { OnboardingForm } from "./onboarding-form";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My profile" };
 
-export default async function OnboardingPage() {
+export default async function OnboardingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ claim?: string }>;
+}) {
   const profile = await getProfile();
   if (!profile) redirect("/signin?next=/onboarding");
+  const params = await searchParams;
+  if (params.claim === "1" && profile.username) redirect("/map");
 
   const [schoolRow] = profile.schoolId
     ? await db.select({ name: schools.name }).from(schools).where(eq(schools.id, profile.schoolId)).limit(1)
@@ -35,6 +41,7 @@ export default async function OnboardingPage() {
         initialAvatar={profile.avatarEmoji ?? "🦉"}
         initialSchool={schoolRow?.name ?? ""}
         initialClass={classRow?.name ?? ""}
+        needsCredentialSetup={!profile.username}
       />
     </AppShell>
   );

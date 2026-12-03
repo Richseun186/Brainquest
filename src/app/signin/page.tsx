@@ -9,11 +9,12 @@ import { OwlMascot } from "@/components/owl-mascot";
 
 export default function SignInPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [loading, setLoading] = useState<"google" | "email" | null>(null);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [mode, setMode] = useState<"signin" | "register">("signin");
+  const [loading, setLoading] = useState<"google" | "credentials" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Only offer sign-in methods the server actually has configured, so an
-  // email-only deployment never shows a dead "Continue with Google" button.
   const [providerIds, setProviderIds] = useState<string[] | null>(null);
 
   useEffect(() => {
@@ -27,48 +28,54 @@ export default function SignInPage() {
   }, []);
 
   const googleEnabled = providerIds?.includes("google") ?? false;
-  // The email provider id depends on how the deployment sends mail: SMTP
-  // (Nodemailer) or Resend. Prefer whichever the server actually configured.
-  const emailProvider = providerIds?.includes("nodemailer")
-    ? "nodemailer"
-    : providerIds?.includes("resend")
-      ? "resend"
-      : null;
 
   function handleGoogle() {
     setError(null);
     setLoading("google");
-    void signIn("google", { callbackUrl: "/map" });
+    void signIn("google", { callbackUrl: "/onboarding?claim=1" });
   }
 
-  async function handleEmail(e: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!email.trim()) return;
-    if (!emailProvider) {
-      setError(
-        "Email sign-in isn't configured on this deployment yet. In Vercel → Settings → Environment Variables, make sure EMAIL_SERVER_HOST, EMAIL_SERVER_USER and EMAIL_SERVER_PASSWORD are set AND enabled for this environment (Production/Preview), then redeploy.",
-      );
+    if (mode === "register" && password !== confirmPassword) {
+      setError("The passwords do not match.");
       return;
     }
+
     setError(null);
-    setLoading("email");
+    setLoading("credentials");
     try {
-      const res = await signIn(emailProvider, { email, callbackUrl: "/map", redirect: false });
-      if (res?.error) {
-        // Auth.js v5 masks most server-side email failures as "Configuration"
-        // (only a small allow-list of error codes reaches the client verbatim).
-        // So "Configuration" here almost always means the magic-link email
-        // couldn't be sent — wrong SMTP credentials, unverified sender address,
-        // or the email provider rejected the message. Give an actionable hint.
-        const hint =
-          res.error === "Configuration" || res.error === "EmailSignin"
-            ? " The email service couldn't send the link — check your SMTP credentials (Gmail requires a Google App Password) and EMAIL_FROM."
-            : "";
-        setError(`We couldn't send the magic link (${res.error}).${hint}`);
-        setLoading(null);
-      } else {
-        router.push("/signin/verify");
+      if (mode === "register") {
+        const response = await fetch("/api/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password }),
+        });
+        const result = (await response.json()) as { error?: string };
+        if (!response.ok) {
+          setError(result.error ?? "Couldn't create your account. Please try again.");
+          setLoading(null);
+          return;
+        }
       }
+
+      const res = await signIn("credentials", {
+        username,
+        password,
+        callbackUrl: mode === "register" ? "/onboarding" : "/map",
+        redirect: false,
+      });
+      if (res?.error) {
+        setError(
+          mode === "register"
+            ? "Your account was created, but sign-in failed. Please sign in with your new credentials."
+            : "Username or password is incorrect.",
+        );
+        setMode("signin");
+        setLoading(null);
+        return;
+      }
+      router.push(mode === "register" ? "/onboarding" : "/map");
     } catch {
       setError("Something went wrong. Please try again.");
       setLoading(null);
@@ -82,7 +89,9 @@ export default function SignInPage() {
           <OwlMascot mood="happy" size={120} />
         </div>
         <h1 className="mt-2 text-3xl font-extrabold">Welcome to BrainQuest</h1>
-        <p className="mt-1 muted">Sign in to start playing and keep your streak alive.</p>
+        <p className="mt-1 muted">
+          {mode === "register" ? "Create an account to start your quest." : "Sign in to keep your streak alive."}
+        </p>
 
         <div className="mt-6 space-y-4 text-left">
           {googleEnabled ? (
@@ -108,23 +117,63 @@ export default function SignInPage() {
             </>
           ) : null}
 
-          <form onSubmit={handleEmail} className="space-y-3" noValidate>
-            <label htmlFor="signin-email" className="block text-sm font-bold">
-              Your email
+          <form onSubmit={handleSubmit} className="space-y-3">
+            <label htmlFor="signin-username" className="block text-sm font-bold">
+              Username
             </label>
             <input
-              id="signin-email"
-              name="email"
-              type="email"
+              id="signin-username"
+              name="username"
+              type="text"
               required
-              autoComplete="email"
-              inputMode="email"
-              placeholder="you@example.com"
-              aria-label="Your email address"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              minLength={3}
+              maxLength={20}
+              pattern="[A-Za-z0-9_]+"
+              autoComplete="username"
+              placeholder="e.g. brainy_ada"
+              aria-label="Username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
               className="focus-ring w-full rounded-2xl bg-[rgb(var(--surface-2))] px-4 py-3 text-base font-semibold ring-1 ring-black/10 placeholder:text-[rgb(var(--ink-soft))] dark:ring-white/15"
             />
+
+            <label htmlFor="signin-password" className="block text-sm font-bold">
+              Password
+            </label>
+            <input
+              id="signin-password"
+              name="password"
+              type="password"
+              required
+              minLength={8}
+              maxLength={128}
+              autoComplete={mode === "register" ? "new-password" : "current-password"}
+              aria-label="Password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="focus-ring w-full rounded-2xl bg-[rgb(var(--surface-2))] px-4 py-3 text-base font-semibold ring-1 ring-black/10 placeholder:text-[rgb(var(--ink-soft))] dark:ring-white/15"
+            />
+
+            {mode === "register" ? (
+              <>
+                <label htmlFor="confirm-password" className="block text-sm font-bold">
+                  Confirm password
+                </label>
+                <input
+                  id="confirm-password"
+                  name="confirmPassword"
+                  type="password"
+                  required
+                  minLength={8}
+                  maxLength={128}
+                  autoComplete="new-password"
+                  aria-label="Confirm password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="focus-ring w-full rounded-2xl bg-[rgb(var(--surface-2))] px-4 py-3 text-base font-semibold ring-1 ring-black/10 placeholder:text-[rgb(var(--ink-soft))] dark:ring-white/15"
+                />
+              </>
+            ) : null}
 
             {error ? (
               <p
@@ -136,12 +185,31 @@ export default function SignInPage() {
             ) : null}
 
             <button type="submit" disabled={loading !== null} className="btn-primary focus-ring w-full">
-              {loading === "email" ? "Sending…" : "Email me a magic link"}
+              {loading === "credentials"
+                ? mode === "register"
+                  ? "Creating account…"
+                  : "Signing in…"
+                : mode === "register"
+                  ? "Create account"
+                  : "Sign in"}
             </button>
           </form>
 
-          <p className="text-xs muted">
-            We only ask for a nickname. Your real name and email are never shown to other students.
+          <p className="text-center text-sm">
+            {mode === "register" ? "Already have an account?" : "New to BrainQuest?"}{" "}
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setMode(mode === "register" ? "signin" : "register");
+              }}
+              className="font-bold text-brand-500 underline-offset-4 hover:underline"
+            >
+              {mode === "register" ? "Sign in" : "Create an account"}
+            </button>
+          </p>
+          <p className="text-center text-xs muted">
+            Username/password sign-in needs no email. Password recovery is not self-service.
           </p>
         </div>
       </section>

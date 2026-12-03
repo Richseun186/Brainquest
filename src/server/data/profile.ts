@@ -1,8 +1,12 @@
-import { eq } from "drizzle-orm";
+import { eq, getTableColumns } from "drizzle-orm";
 import { auth } from "@/auth";
 import { db } from "@/server/db";
 import { users, type User } from "@/server/db/schema";
 import { DEFAULT_TIMEZONE, isValidTimeZone } from "@/lib/day";
+
+const profileColumns = (({ passwordHash: _passwordHash, ...columns }) => columns)(
+  getTableColumns(users),
+);
 
 /** The Auth.js session user, or null when signed out. */
 export async function getSessionUser() {
@@ -10,11 +14,15 @@ export async function getSessionUser() {
   return session?.user ?? null;
 }
 
-/** The full BrainQuest user row (profile + progress), or null when signed out. */
-export async function getProfile(): Promise<User | null> {
+/** The user's profile and progress, excluding password hashes. */
+export async function getProfile(): Promise<Omit<User, "passwordHash"> | null> {
   const sessionUser = await getSessionUser();
   if (!sessionUser?.id) return null;
-  const [row] = await db.select().from(users).where(eq(users.id, sessionUser.id)).limit(1);
+  const [row] = await db
+    .select(profileColumns)
+    .from(users)
+    .where(eq(users.id, sessionUser.id))
+    .limit(1);
   return row ?? null;
 }
 
