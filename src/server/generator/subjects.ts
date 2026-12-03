@@ -426,12 +426,14 @@ const FIGURE_BANK: Array<{ sentence: string; figure: (typeof FIGURES)[number]; h
 export function figureOfSpeech(rng: Rng, difficulty: number): DraftQuestion {
   const entry = pickOne(rng, FIGURE_BANK);
   const distractors = shuffle(rng, FIGURES.filter((f) => f !== entry.figure)).slice(0, 3);
+  const figureName = entry.figure.toLowerCase();
+  const article = /^[aeiou]/.test(figureName) ? "an" : "a";
   return {
     type: "figure_of_speech",
     difficulty,
     prompt: `Which figure of speech is used here? "${entry.sentence}"`,
     hint: entry.hint,
-    explanation: `It is a ${entry.figure.toLowerCase()}. ${entry.why}`,
+    explanation: `It is ${article} ${figureName}. ${entry.why}`,
     ...buildChoices(rng, entry.figure, [...distractors]),
   };
 }
