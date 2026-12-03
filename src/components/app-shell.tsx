@@ -92,14 +92,24 @@ export function AppShell({
                   className="absolute right-0 z-30 mt-2 w-48 overflow-hidden rounded-2xl bg-[rgb(var(--surface))] p-1 shadow-xl ring-1 ring-black/10 dark:ring-white/15"
                 >
                   {user.isAdmin ? (
-                    <Link
-                      href="/admin"
-                      onClick={() => setMenuOpen(false)}
-                      className="block rounded-xl px-3 py-3 font-bold hover:bg-[rgb(var(--surface-2))]"
-                      role="menuitem"
-                    >
-                      🛠️ Admin
-                    </Link>
+                    <>
+                      <Link
+                        href="/admin"
+                        onClick={() => setMenuOpen(false)}
+                        className="block rounded-xl px-3 py-3 font-bold hover:bg-[rgb(var(--surface-2))]"
+                        role="menuitem"
+                      >
+                        🛠️ Admin
+                      </Link>
+                      <Link
+                        href="/admin/users"
+                        onClick={() => setMenuOpen(false)}
+                        className="block rounded-xl px-3 py-3 font-bold hover:bg-[rgb(var(--surface-2))]"
+                        role="menuitem"
+                      >
+                        👥 Students
+                      </Link>
+                    </>
                   ) : null}
                   <Link
                     href="/onboarding"
@@ -108,6 +118,14 @@ export function AppShell({
                     role="menuitem"
                   >
                     ⚙️ My profile
+                  </Link>
+                  <Link
+                    href="/settings"
+                    onClick={() => setMenuOpen(false)}
+                    className="block rounded-xl px-3 py-3 font-bold hover:bg-[rgb(var(--surface-2))]"
+                    role="menuitem"
+                  >
+                    🔑 Password
                   </Link>
                   <button
                     type="button"

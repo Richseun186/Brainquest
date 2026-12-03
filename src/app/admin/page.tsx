@@ -1,4 +1,5 @@
 import { count, desc } from "drizzle-orm";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell, type ShellUser } from "@/components/app-shell";
 import { db } from "@/server/db";
@@ -70,11 +71,19 @@ export default async function AdminPage() {
 
   return (
     <AppShell user={user}>
-      <header>
-        <h1 className="text-2xl font-extrabold">Admin · Question bank</h1>
-        <p className="muted mt-1 text-sm">
-          Create, edit and curate the brain teasers students see each day.
-        </p>
+      <header className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-extrabold">Admin · Question bank</h1>
+          <p className="muted mt-1 text-sm">
+            Create, edit and curate the brain teasers students see each day.
+          </p>
+        </div>
+        <Link
+          href="/admin/users"
+          className="focus-ring rounded font-bold text-brand-500 underline-offset-4 hover:underline"
+        >
+          👥 Students &amp; passwords →
+        </Link>
       </header>
 
       <div className="mt-4 flex flex-wrap gap-2">

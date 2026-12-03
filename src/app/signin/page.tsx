@@ -209,7 +209,8 @@ export default function SignInPage() {
             </button>
           </p>
           <p className="text-center text-xs muted">
-            Username/password sign-in needs no email. Password recovery is not self-service.
+            Username/password sign-in needs no email. Forgot your password? Ask an admin to reset
+            it for you.
           </p>
         </div>
       </section>

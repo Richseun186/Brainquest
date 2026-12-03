@@ -10,7 +10,7 @@ import { getProfile, updateProfile } from "@/server/data/profile";
 import { DEFAULT_TIMEZONE, isValidTimeZone } from "@/lib/day";
 import type { ActionResponse } from "@/server/actions/game";
 import { checkAuthRateLimit } from "@/server/auth-limits";
-import { hashPassword } from "@/server/password";
+import { hashPassword, verifyPassword } from "@/server/password";
 
 const onboardingSchema = z.object({
   nickname: z
@@ -160,5 +160,49 @@ export async function syncTimezone(rawInput: z.input<typeof timezoneSchema>): Pr
 
   await updateProfile(profile.id, { timezone: parsed.data.timezone });
   revalidatePath("/map");
+  return { ok: true, data: null };
+}
+
+const passwordChangeSchema = z.object({
+  currentPassword: z.string().min(1, "Enter your current password.").max(128),
+  newPassword: z
+    .string()
+    .min(8, "Password must be at least 8 characters.")
+    .max(128, "Password must be no more than 128 characters."),
+});
+
+/**
+ * Self-service: let a signed-in student change their own password after
+ * confirming the current one. No email needed.
+ */
+export async function changePassword(
+  rawInput: z.input<typeof passwordChangeSchema>,
+): Promise<ActionResponse<null>> {
+  const parsed = passwordChangeSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Please check your details." };
+  }
+  const profile = await getProfile();
+  if (!profile) return { ok: false, error: "Please sign in first." };
+  if (!profile.username) return { ok: false, error: "This account doesn't have a password yet." };
+
+  const allowed = await checkAuthRateLimit("password-change", profile.id, 5, 60 * 60);
+  if (!allowed) return { ok: false, error: "Too many attempts. Please try again later." };
+
+  const [row] = await db
+    .select({ passwordHash: users.passwordHash })
+    .from(users)
+    .where(eq(users.id, profile.id))
+    .limit(1);
+  if (!row?.passwordHash) return { ok: false, error: "This account doesn't have a password yet." };
+
+  const matches = await verifyPassword(parsed.data.currentPassword, row.passwordHash);
+  if (!matches) return { ok: false, error: "Your current password is incorrect." };
+
+  await db
+    .update(users)
+    .set({ passwordHash: await hashPassword(parsed.data.newPassword), updatedAt: new Date() })
+    .where(eq(users.id, profile.id));
+
   return { ok: true, data: null };
 }

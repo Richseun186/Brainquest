@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/server/db";
-import { levels, questions } from "@/server/db/schema";
+import { levels, questions, users } from "@/server/db/schema";
 import { getProfile } from "@/server/data/profile";
+import { hashPassword } from "@/server/password";
 import { uploadImage } from "@/server/blob";
 import { normalizeWord } from "@/server/game";
 import { STATUS_APPROVED } from "@/server/generator";
@@ -173,4 +174,53 @@ export async function listQuestionsAdmin(levelSlug?: string) {
       .limit(100);
   }
   return db.select().from(questions).orderBy(desc(questions.createdAt)).limit(100);
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Password resets                                                           */
+/* -------------------------------------------------------------------------- */
+
+const resetPasswordSchema = z.object({
+  username: z
+    .string()
+    .trim()
+    .min(3, "Username must be at least 3 characters.")
+    .max(20, "Username must be no more than 20 characters.")
+    .regex(/^[A-Za-z0-9_]+$/, "Usernames use letters, numbers, and underscores only.")
+    .transform((value) => value.toLowerCase()),
+  newPassword: z
+    .string()
+    .min(8, "Password must be at least 8 characters.")
+    .max(128, "Password must be no more than 128 characters."),
+});
+
+/**
+ * Admin-only: set a new password for a student who forgot theirs. Username/password
+ * accounts have no email on file, so this is the recovery path.
+ */
+export async function adminResetUserPassword(
+  rawInput: z.input<typeof resetPasswordSchema>,
+): Promise<ActionResponse<{ username: string }>> {
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard;
+
+  const parsed = resetPasswordSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Please check the details." };
+  }
+
+  const [target] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.username, parsed.data.username))
+    .limit(1);
+  if (!target) return { ok: false, error: `No account found for "${parsed.data.username}".` };
+
+  await db
+    .update(users)
+    .set({ passwordHash: await hashPassword(parsed.data.newPassword), updatedAt: new Date() })
+    .where(eq(users.id, target.id));
+
+  revalidatePath("/admin/users");
+  return { ok: true, data: { username: parsed.data.username } };
 }
