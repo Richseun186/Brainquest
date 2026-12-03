@@ -9,6 +9,7 @@ import { db } from "@/server/db";
 import * as schema from "@/server/db/schema";
 import { DEFAULT_TIMEZONE } from "@/lib/day";
 import { isAdminEmail, optionalEnv } from "@/server/env";
+import { gmailConfigFromEnv, sendViaGmail } from "@/server/gmail";
 
 /* -------------------------------------------------------------------------- */
 /*  Providers — only enabled when their credentials are present, so the app   */
@@ -75,12 +76,28 @@ async function withRetry<T>(fn: () => Promise<T>, maxAttempts = 3): Promise<T> {
 /**
  * Vercel's serverless runtime blocks outbound SMTP (ports 25/465/587) entirely,
  * so any raw-SMTP provider fails with `getaddrinfo EBUSY` / `EDNS`. On Vercel
- * we skip the SMTP provider and rely on an HTTP-based email API (Resend).
+ * we skip the SMTP provider and rely on an HTTP-based email provider (the Gmail
+ * API or Resend), which send over HTTPS.
  */
 const IS_VERCEL = process.env.VERCEL === "1" || process.env.VERCEL_ENV !== undefined;
 
+/** Subject + plain-text + HTML bodies for the magic-link sign-in email. */
+function magicLinkEmail(url: string) {
+  return {
+    subject: "Sign in to BrainQuest",
+    text: `Sign in to BrainQuest\n\n${url}\n\nThis link expires in 24 hours. If you didn't request this, you can safely ignore this email.`,
+    html: `<div style="font-family:system-ui,sans-serif;max-width:420px;margin:auto;padding:24px;">
+  <h2 style="margin:0 0 8px;">Sign in to BrainQuest</h2>
+  <p style="color:#555;margin:0 0 20px;">Click the button below to sign in. This link expires in 24 hours.</p>
+  <a href="${url}" style="display:inline-block;background:#2563eb;color:#fff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:600;">Sign in</a>
+  <p style="color:#999;font-size:13px;margin-top:24px;">If you didn't request this, you can safely ignore this email.</p>
+</div>`,
+  };
+}
+
 // Generic SMTP (including Gmail SMTP with a Google App Password).
-// Skipped on Vercel — outbound SMTP is blocked there; use Resend instead.
+// Skipped on Vercel — outbound SMTP is blocked there; use the Gmail API or
+// Resend instead (both send over HTTPS).
 if (
   !IS_VERCEL &&
   process.env.EMAIL_SERVER_HOST &&
@@ -116,18 +133,7 @@ if (
         });
         try {
           await withRetry(() =>
-            transport.sendMail({
-              to: email,
-              from: provider.from,
-              subject: "Sign in to BrainQuest",
-              text: `Sign in to BrainQuest\n\n${url}\n\nThis link expires in 24 hours. If you didn't request this, you can safely ignore this email.`,
-              html: `<div style="font-family:system-ui,sans-serif;max-width:420px;margin:auto;padding:24px;">
-  <h2 style="margin:0 0 8px;">Sign in to BrainQuest</h2>
-  <p style="color:#555;margin:0 0 20px;">Click the button below to sign in. This link expires in 24 hours.</p>
-  <a href="${url}" style="display:inline-block;background:#2563eb;color:#fff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:600;">Sign in</a>
-  <p style="color:#999;font-size:13px;margin-top:24px;">If you didn't request this, you can safely ignore this email.</p>
-</div>`,
-            }),
+            transport.sendMail({ to: email, from: provider.from, ...magicLinkEmail(url) }),
           );
         } finally {
           transport.close();
@@ -137,11 +143,27 @@ if (
   );
 }
 
+// Gmail REST API — sends over HTTPS, so it works on Vercel (and anywhere else)
+// where outbound SMTP is blocked. No custom domain required.
+const gmailConfig = gmailConfigFromEnv();
+if (gmailConfig) {
+  providers.push({
+    id: "gmail-api",
+    type: "email",
+    name: "Gmail",
+    from: gmailConfig.from,
+    async sendVerificationRequest({ identifier: email, url }) {
+      await sendViaGmail(gmailConfig, { to: email, ...magicLinkEmail(url) });
+    },
+  });
+}
+
 // Warn on Vercel if SMTP credentials are present but being ignored.
 if (IS_VERCEL && process.env.EMAIL_SERVER_HOST && process.env.EMAIL_SERVER_USER) {
   console.warn(
     "[auth] EMAIL_SERVER_* is set but SMTP is disabled on Vercel (outbound SMTP is blocked). " +
-      "Remove EMAIL_SERVER_* and set AUTH_RESEND_KEY to enable magic-link sign-in via the Resend HTTP API.",
+      "Remove EMAIL_SERVER_* and configure GMAIL_REFRESH_TOKEN (Gmail API) or AUTH_RESEND_KEY " +
+      "to enable magic-link sign-in over HTTPS.",
   );
 }
 
