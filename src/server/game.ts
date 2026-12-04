@@ -205,6 +205,7 @@ export function toPublicQuestion(
     imageUrl: question.imageUrl,
     options,
     imageUrls: question.imageUrls ?? [],
+    imagePrompt: question.imagePrompt ?? null,
     ...(isFourPics
       ? {
           letters: buildLetterBank(question.answer, hashSeed(question.id)),

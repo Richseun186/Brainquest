@@ -75,6 +75,8 @@ export type PublicQuestion = {
    * Safe to ship to the client — they are the puzzle, not the answer.
    */
   imageUrls: string[];
+  /** Text descriptions for the four clue pictures (used as a fallback when no image URLs are set). */
+  imagePrompt?: string | null;
   /** The shuffled letter bank for a "4 Pics 1 Word" question. */
   letters?: string[];
   /** How many letter slots to show for a "4 Pics 1 Word" question. */

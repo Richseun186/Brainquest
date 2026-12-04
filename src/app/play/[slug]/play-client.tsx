@@ -496,6 +496,10 @@ function FourPicsBoard({
   onSubmit: (word: string) => void;
 }) {
   const images = question.imageUrls ?? [];
+  const textClues =
+    images.length === 0 && question.imagePrompt
+      ? question.imagePrompt.split("|").map((s) => s.trim()).filter(Boolean)
+      : [];
   const letters = question.letters ?? [];
   const slotCount = question.wordLength ?? 0;
   const { play } = useSound();
@@ -538,18 +542,32 @@ function FourPicsBoard({
 
   return (
     <div className="mt-4" aria-label="Four pictures, one word">
-      {/* Four clue pictures */}
+      {/* Four clue pictures (or text clues when no images are available) */}
       <div className="grid grid-cols-2 gap-2">
-        {images.map((url, i) => (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            key={i}
-            src={url}
-            alt={`Clue ${i + 1}`}
-            loading="lazy"
-            className="aspect-square w-full rounded-2xl object-cover ring-1 ring-black/5 dark:ring-white/10"
-          />
-        ))}
+        {images.length > 0
+          ? images.map((url, i) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={i}
+                src={url}
+                alt={`Clue ${i + 1}`}
+                loading="lazy"
+                className="aspect-square w-full rounded-2xl object-cover ring-1 ring-black/5 dark:ring-white/10"
+              />
+            ))
+          : textClues.map((clue, i) => (
+              <div
+                key={i}
+                className="token-3d flex aspect-square w-full flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-brand-100 to-brand-300 p-3 text-center dark:from-brand-700 dark:to-brand-900"
+              >
+                <span className="text-2xl" aria-hidden>
+                  🖼️
+                </span>
+                <p className="mt-1 text-xs font-bold leading-snug text-[rgb(var(--ink))] dark:text-white">
+                  {clue}
+                </p>
+              </div>
+            ))}
       </div>
 
       {/* Letter slots */}
