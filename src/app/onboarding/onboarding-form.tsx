@@ -137,7 +137,7 @@ export function OnboardingForm({
       {/* Avatar picker */}
       <fieldset className="mt-5">
         <legend className="text-sm font-extrabold">Choose your avatar</legend>
-        <div className="mt-2 grid grid-cols-8 gap-2">
+        <div className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-8">
           {AVATARS.map((emoji) => (
             <button
               key={emoji}

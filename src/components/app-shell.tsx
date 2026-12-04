@@ -64,10 +64,10 @@ export function AppShell({
         <div className="flex items-center gap-2">
           {user ? (
             <>
-              <span className="chip bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200" title="Total XP">
+              <span className="chip hidden bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200 sm:inline-flex" title="Total XP">
                 ⭐ {user.xp}
               </span>
-              <span className="chip bg-orange-100 text-orange-800 dark:bg-orange-500/20 dark:text-orange-200" title="Daily streak">
+              <span className="chip hidden bg-orange-100 text-orange-800 dark:bg-orange-500/20 dark:text-orange-200 sm:inline-flex" title="Daily streak">
                 🔥 {user.streak}
               </span>
             </>
