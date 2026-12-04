@@ -1,16 +1,28 @@
 import { Redis } from "@upstash/redis";
-import { requiredEnv } from "@/server/env";
+import { optionalEnv } from "@/server/env";
 import { msUntilNextLocalDay } from "@/lib/day";
 
 let _redis: Redis | null = null;
 
-/** Lazily constructed Upstash Redis client (REST based, edge friendly). */
+/**
+ * Lazily constructed Upstash Redis client (REST based, edge friendly).
+ *
+ * Accepts either the Upstash variable names (`UPSTASH_REDIS_REST_URL` /
+ * `UPSTASH_REDIS_REST_TOKEN`) or the ones Vercel's KV integration injects
+ * (`KV_REST_API_URL` / `KV_REST_API_TOKEN`), so the same build works whichever
+ * way the database was connected.
+ */
 export function getRedis(): Redis {
   if (!_redis) {
-    _redis = new Redis({
-      url: requiredEnv("UPSTASH_REDIS_REST_URL"),
-      token: requiredEnv("UPSTASH_REDIS_REST_TOKEN"),
-    });
+    const url = optionalEnv("UPSTASH_REDIS_REST_URL") ?? optionalEnv("KV_REST_API_URL");
+    const token = optionalEnv("UPSTASH_REDIS_REST_TOKEN") ?? optionalEnv("KV_REST_API_TOKEN");
+    if (!url || !token) {
+      throw new Error(
+        "Missing Redis credentials. Set UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN " +
+          "(or KV_REST_API_URL + KV_REST_API_TOKEN).",
+      );
+    }
+    _redis = new Redis({ url, token });
   }
   return _redis;
 }
