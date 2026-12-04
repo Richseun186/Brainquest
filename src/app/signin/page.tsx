@@ -10,6 +10,7 @@ import { OwlMascot } from "@/components/owl-mascot";
 export default function SignInPage() {
   const router = useRouter();
   const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [mode, setMode] = useState<"signin" | "register">("signin");
@@ -49,7 +50,7 @@ export default function SignInPage() {
         const response = await fetch("/api/register", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username, password }),
+          body: JSON.stringify({ username, password, email: email.trim() || undefined }),
         });
         const result = (await response.json()) as { error?: string };
         if (!response.ok) {
@@ -137,6 +138,26 @@ export default function SignInPage() {
               className="focus-ring w-full rounded-2xl bg-[rgb(var(--surface-2))] px-4 py-3 text-base font-semibold ring-1 ring-black/10 placeholder:text-[rgb(var(--ink-soft))] dark:ring-white/15"
             />
 
+            {mode === "register" ? (
+              <>
+                <label htmlFor="signup-email" className="block text-sm font-bold">
+                  Email <span className="muted font-normal">(optional)</span>
+                </label>
+                <input
+                  id="signup-email"
+                  name="email"
+                  type="email"
+                  maxLength={200}
+                  autoComplete="email"
+                  placeholder="you@example.com — for password recovery"
+                  aria-label="Email (optional)"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="focus-ring w-full rounded-2xl bg-[rgb(var(--surface-2))] px-4 py-3 text-base font-semibold ring-1 ring-black/10 placeholder:text-[rgb(var(--ink-soft))] dark:ring-white/15"
+                />
+              </>
+            ) : null}
+
             <label htmlFor="signin-password" className="block text-sm font-bold">
               Password
             </label>
@@ -184,6 +205,17 @@ export default function SignInPage() {
               </p>
             ) : null}
 
+            {mode === "signin" ? (
+              <p className="text-right text-sm">
+                <Link
+                  href="/forgot-password"
+                  className="font-bold text-brand-500 underline-offset-4 hover:underline"
+                >
+                  Forgot password?
+                </Link>
+              </p>
+            ) : null}
+
             <button type="submit" disabled={loading !== null} className="btn-primary focus-ring w-full">
               {loading === "credentials"
                 ? mode === "register"
@@ -209,8 +241,8 @@ export default function SignInPage() {
             </button>
           </p>
           <p className="text-center text-xs muted">
-            Username/password sign-in needs no email. Forgot your password? Ask an admin to reset
-            it for you.
+            Adding an email is optional but lets you reset a forgotten password yourself. You can
+            also ask an admin to reset it for you.
           </p>
         </div>
       </section>

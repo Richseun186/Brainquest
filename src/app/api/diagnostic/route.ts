@@ -28,6 +28,8 @@ const ENV_KEYS = [
   "CRON_SECRET",
   "BLOB_READ_WRITE_TOKEN",
   "ADMIN_EMAILS",
+  "BREVO_API_KEY",
+  "EMAIL_FROM",
 ] as const;
 
 function errorMessage(error: unknown): string {

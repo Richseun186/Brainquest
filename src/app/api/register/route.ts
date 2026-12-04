@@ -17,6 +17,11 @@ const registrationSchema = z.object({
     .regex(/^[A-Za-z0-9_]+$/)
     .transform((value) => value.toLowerCase()),
   password: z.string().min(8).max(128),
+  // Optional at sign-up: only needed if the student wants password recovery.
+  email: z
+    .union([z.literal(""), z.string().trim().email().max(200)])
+    .optional()
+    .transform((value) => (value ? value.trim().toLowerCase() : undefined)),
 });
 
 export async function POST(req: NextRequest) {
@@ -53,11 +58,17 @@ export async function POST(req: NextRequest) {
     await db.insert(users).values({
       username: parsed.data.username,
       passwordHash,
+      email: parsed.data.email ?? null,
     });
     return NextResponse.json({ ok: true }, { status: 201 });
   } catch (error) {
     if ((error as { code?: string })?.code === "23505") {
-      return NextResponse.json({ error: "That username is already taken." }, { status: 409 });
+      const target =
+        `${(error as { constraint?: string }).constraint ?? ""} ${(error as { message?: string }).message ?? ""}`.toLowerCase();
+      return NextResponse.json(
+        { error: target.includes("email") ? "That email is already registered." : "That username is already taken." },
+        { status: 409 },
+      );
     }
     console.error("[auth] Registration failed.", error);
     return NextResponse.json(
