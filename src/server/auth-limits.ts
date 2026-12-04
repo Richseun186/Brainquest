@@ -9,8 +9,17 @@ export async function checkAuthRateLimit(
   windowSec: number,
 ): Promise<boolean> {
   const id = createHash("sha256").update(identifier).digest("hex");
-  const result = await rateLimit({ bucket, id, limit, windowSec });
-  return result.success;
+  try {
+    const result = await rateLimit({ bucket, id, limit, windowSec });
+    return result.success;
+  } catch (error) {
+    // Rate limiting is best-effort anti-abuse, not a security boundary. If Redis
+    // is unreachable or misconfigured we allow the request rather than locking
+    // every student out of registering or signing in — and log loudly so the
+    // misconfiguration gets fixed.
+    console.warn(`[auth] Rate limiter unavailable (bucket "${bucket}"); allowing request.`, error);
+    return true;
+  }
 }
 
 export function requestIp(request: { headers: Headers }): string {

@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
     }
     console.error("[auth] Registration failed.", error);
     return NextResponse.json(
-      { error: "Registration is temporarily unavailable. Please try again." },
+      { error: "Registration is temporarily unavailable due to a server problem. Please try again in a moment." },
       { status: 503 },
     );
   }
