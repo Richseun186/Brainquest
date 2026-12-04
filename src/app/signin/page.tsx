@@ -11,11 +11,13 @@ export default function SignInPage() {
   const router = useRouter();
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
+  const [magicEmail, setMagicEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [mode, setMode] = useState<"signin" | "register">("signin");
-  const [loading, setLoading] = useState<"google" | "credentials" | null>(null);
+  const [loading, setLoading] = useState<"google" | "credentials" | "email" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [magicSent, setMagicSent] = useState(false);
   const [providerIds, setProviderIds] = useState<string[] | null>(null);
 
   useEffect(() => {
@@ -29,11 +31,35 @@ export default function SignInPage() {
   }, []);
 
   const googleEnabled = providerIds?.includes("google") ?? false;
+  const emailMagicEnabled = providerIds?.includes("email") ?? false;
 
   function handleGoogle() {
     setError(null);
     setLoading("google");
     void signIn("google", { callbackUrl: "/onboarding?claim=1" });
+  }
+
+  async function handleMagicLink(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!magicEmail.trim()) return;
+    setError(null);
+    setLoading("email");
+    try {
+      const res = await signIn("email", {
+        email: magicEmail.trim().toLowerCase(),
+        callbackUrl: "/onboarding?claim=1",
+        redirect: false,
+      });
+      if (res?.ok) {
+        setMagicSent(true);
+      } else {
+        setError("Couldn't send the sign-in link. Please try again.");
+      }
+    } catch {
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setLoading(null);
+    }
   }
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
@@ -116,6 +142,53 @@ export default function SignInPage() {
                 <span className="h-px flex-1 bg-black/10 dark:bg-white/15" aria-hidden />
               </div>
             </>
+          ) : null}
+
+          {emailMagicEnabled ? (
+            <form onSubmit={handleMagicLink} className="space-y-3">
+              <label htmlFor="magic-email" className="block text-sm font-bold">
+                Sign in with a magic link
+              </label>
+              <p className="muted -mt-2 text-xs">
+                No password needed — we&apos;ll email you a one-click sign-in link.
+              </p>
+              <input
+                id="magic-email"
+                name="email"
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="you@example.com"
+                value={magicEmail}
+                onChange={(e) => setMagicEmail(e.target.value)}
+                className="focus-ring w-full rounded-2xl bg-[rgb(var(--surface-2))] px-4 py-3 text-base font-semibold ring-1 ring-black/10 placeholder:text-[rgb(var(--ink-soft))] dark:ring-white/15"
+              />
+              <button
+                type="submit"
+                disabled={loading !== null}
+                className="btn-ghost focus-ring w-full"
+                aria-label="Email me a sign-in link"
+              >
+                <span className="text-xl" aria-hidden>
+                  ✉️
+                </span>
+                {loading === "email" ? "Sending link…" : "Email me a sign-in link"}
+              </button>
+              {magicSent ? (
+                <p
+                  role="status"
+                  className="rounded-2xl bg-mint/15 px-4 py-3 text-sm font-bold text-emerald-700 dark:text-mint"
+                >
+                  If an account exists for that email, a sign-in link is on its way. Check your inbox
+                  (and spam).
+                </p>
+              ) : null}
+              <div className="flex items-center gap-3">
+                <span className="h-px flex-1 bg-black/10 dark:bg-white/15" aria-hidden />
+                <span className="chip muted">or</span>
+                <span className="h-px flex-1 bg-black/10 dark:bg-white/15" aria-hidden />
+              </div>
+            </form>
           ) : null}
 
           <form onSubmit={handleSubmit} className="space-y-3">

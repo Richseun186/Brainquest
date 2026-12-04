@@ -1,6 +1,7 @@
 import NextAuth, { type NextAuthConfig } from "next-auth";
 import Google from "next-auth/providers/google";
 import Credentials from "next-auth/providers/credentials";
+import Email from "next-auth/providers/email";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
 import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
@@ -9,7 +10,8 @@ import * as schema from "@/server/db/schema";
 import { DEFAULT_TIMEZONE } from "@/lib/day";
 import { checkAuthRateLimit, requestIp } from "@/server/auth-limits";
 import { hashPassword, verifyPassword } from "@/server/password";
-import { isAdminEmail } from "@/server/env";
+import { isAdminEmail, optionalEnv } from "@/server/env";
+import { isMailConfigured, sendMail } from "@/server/mail";
 
 /* -------------------------------------------------------------------------- */
 /*  Username/password is always available; Google is enabled when configured. */
@@ -23,6 +25,37 @@ if (process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET) {
       clientId: process.env.AUTH_GOOGLE_ID,
       clientSecret: process.env.AUTH_GOOGLE_SECRET,
       allowDangerousEmailAccountLinking: true,
+    }),
+  );
+}
+
+// Email magic link is offered whenever a sender is configured (Brevo). The
+// same email pipeline that sends password-reset links sends the sign-in link.
+if (isMailConfigured()) {
+  providers.push(
+    Email({
+      // `server` is normally an SMTP URL; we send through Brevo's HTTP API
+      // instead, so it is unused. A non-empty string keeps the type happy.
+      server: "https://api.brevo.com/v3/smtp/email",
+      from: optionalEnv("EMAIL_FROM")!,
+      maxAge: 24 * 60 * 60,
+      async sendVerificationRequest({ identifier, url }) {
+        await sendMail({
+          to: identifier,
+          subject: "Your BrainQuest sign-in link",
+          text:
+            "Someone requested a sign-in link for BrainQuest.\n\n" +
+            `Open this link to sign in (valid for 24 hours):\n${url}\n\n` +
+            "If you didn't request this, you can safely ignore this email.",
+          html:
+            '<div style="font-family:sans-serif;line-height:1.5">' +
+            "<h2>Sign in to BrainQuest</h2>" +
+            "<p>Click the button below to sign in. No password needed.</p>" +
+            `<a href="${url}" style="display:inline-block;padding:12px 20px;background:#5b5bd6;color:#fff;border-radius:10px;text-decoration:none;font-weight:bold">Sign in to BrainQuest</a>` +
+            '<p style="color:#666;font-size:13px">This link expires in 24 hours. If you didn\'t request it, ignore this email.</p>' +
+            "</div>",
+        });
+      },
     }),
   );
 }
