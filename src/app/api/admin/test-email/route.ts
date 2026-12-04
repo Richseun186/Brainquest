@@ -31,6 +31,18 @@ export async function GET(req: NextRequest) {
 
   const to = new URL(req.url).searchParams.get("to") || optionalEnv("EMAIL_FROM")!;
 
+  // Masked view of what the deployed build actually holds, to spot truncation,
+  // stray quotes, or the wrong kind of key. This route is CRON_SECRET-guarded.
+  const key = optionalEnv("BREVO_API_KEY") ?? "";
+  const mask = (s: string) =>
+    s.length <= 16 ? s : `${s.slice(0, 10)}…${s.slice(-6)}`;
+  const debug = {
+    keyLength: key.length,
+    keyPrefix: key.slice(0, 9),
+    keyMasked: mask(key),
+    emailFrom: optionalEnv("EMAIL_FROM"),
+  };
+
   try {
     await sendMail({
       to,
@@ -38,10 +50,10 @@ export async function GET(req: NextRequest) {
       text: "This is a test email from BrainQuest. If you received it, Brevo is configured correctly and password-reset emails will work.",
       html: '<div style="font-family:sans-serif"><h2>BrainQuest email works 🎉</h2><p>If you received this, Brevo is configured correctly and password-reset emails will be delivered.</p></div>',
     });
-    return NextResponse.json({ ok: true, to });
+    return NextResponse.json({ ok: true, to, debug });
   } catch (error) {
     return NextResponse.json(
-      { ok: false, error: error instanceof Error ? error.message : String(error) },
+      { ok: false, error: error instanceof Error ? error.message : String(error), debug },
       { status: 500 },
     );
   }
